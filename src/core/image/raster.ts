@@ -1,5 +1,5 @@
 export interface RasterImage {
-  data: Uint8ClampedArray // RGBA
+  data: Uint8ClampedArray<ArrayBuffer> // RGBA
   width: number
   height: number
 }
