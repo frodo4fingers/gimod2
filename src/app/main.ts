@@ -1,28 +1,46 @@
+import { AlgorithmicEngine } from '../core/engine/algorithmic'
+import type { Mode } from '../core/engine/types'
 import { type RasterImage, downscale, toGrayscale } from '../core/image/raster'
-import { binarize } from '../core/image/threshold'
+import { type BinaryImage, binarize } from '../core/image/threshold'
 import { type PLCGraph, emptyGraph } from '../core/plc/graph'
 import { writePoly } from '../core/poly/write'
 import { mountToolbar } from './panels/toolbar'
 import { drawBinaryPreview } from './render/base-layer'
+import { drawOverlay } from './render/overlay'
 import { createStore } from './store'
 
 interface AppState {
   source: RasterImage | null
   lo: number
   hi: number
+  mode: Mode
   graph: PLCGraph
 }
 
-const store = createStore<AppState>({ source: null, lo: 0, hi: 90, graph: emptyGraph() })
-const canvas = document.querySelector<HTMLCanvasElement>('#base')
+const engine = new AlgorithmicEngine()
+const store = createStore<AppState>({
+  source: null,
+  lo: 0,
+  hi: 90,
+  mode: 'material',
+  graph: emptyGraph(),
+})
+const base = document.querySelector<HTMLCanvasElement>('#base')
+const overlay = document.querySelector<HTMLCanvasElement>('#overlay')
 
-function refreshPreview(): void {
-  if (!canvas) return
+function currentBinary(): BinaryImage | null {
   const { source, lo, hi } = store.get()
-  if (!source) return
+  if (!source) return null
   const gray = toGrayscale(source)
-  const bin = binarize(gray, source.width, source.height, lo, hi)
-  drawBinaryPreview(canvas, source, bin)
+  return binarize(gray, source.width, source.height, lo, hi)
+}
+
+function render(): void {
+  const { source, graph } = store.get()
+  if (!source || !base) return
+  const bin = currentBinary()
+  if (bin) drawBinaryPreview(base, source, bin)
+  if (overlay) drawOverlay(overlay, graph, source.width, source.height)
 }
 
 async function loadFile(file: File): Promise<void> {
@@ -33,7 +51,14 @@ async function loadFile(file: File): Promise<void> {
   ctx.drawImage(bitmap, 0, 0)
   const raw = ctx.getImageData(0, 0, bitmap.width, bitmap.height)
   const source = downscale({ data: raw.data, width: raw.width, height: raw.height }, 1200)
-  store.set({ source })
+  store.set({ source, graph: emptyGraph() })
+}
+
+function runExtract(): void {
+  const bin = currentBinary()
+  if (!bin) return
+  const { mode } = store.get()
+  store.set({ graph: engine.extract(bin, { mode, tolerance: 3 }) })
 }
 
 function exportPoly(): void {
@@ -52,6 +77,8 @@ if (toolbarRoot) {
   mountToolbar(toolbarRoot, {
     onFile: (f) => void loadFile(f),
     onThreshold: (lo, hi) => store.set({ lo, hi }),
+    onMode: (mode) => store.set({ mode }),
+    onExtract: runExtract,
     onExport: exportPoly,
   })
 }
@@ -77,4 +104,4 @@ window.addEventListener('drop', (e) => {
   if (file) void loadFile(file)
 })
 
-store.subscribe(refreshPreview)
+store.subscribe(render)

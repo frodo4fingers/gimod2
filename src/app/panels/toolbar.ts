@@ -1,21 +1,32 @@
+import type { Mode } from '../../core/engine/types'
+
 export interface ToolbarCallbacks {
   onFile(file: File): void
   onThreshold(lo: number, hi: number): void
+  onMode(mode: Mode): void
+  onExtract(): void
   onExport(): void
 }
 
 export function mountToolbar(root: HTMLElement, cb: ToolbarCallbacks): void {
   root.innerHTML = `
     <input id="file" type="file" accept="image/*" />
+    <select id="mode">
+      <option value="material">Material</option>
+      <option value="trennlinien">Trennlinien</option>
+    </select>
     <label>Schwelle unten <input id="lo" type="range" min="0" max="255" value="0" /></label>
     <label>Schwelle oben <input id="hi" type="range" min="0" max="255" value="90" /></label>
+    <button id="extract" type="button">Erkennen</button>
     <button id="export" type="button">Export .poly</button>
   `
   const lo = root.querySelector<HTMLInputElement>('#lo')
   const hi = root.querySelector<HTMLInputElement>('#hi')
   const file = root.querySelector<HTMLInputElement>('#file')
+  const mode = root.querySelector<HTMLSelectElement>('#mode')
+  const extractBtn = root.querySelector<HTMLButtonElement>('#extract')
   const exportBtn = root.querySelector<HTMLButtonElement>('#export')
-  if (!lo || !hi || !file || !exportBtn) return
+  if (!lo || !hi || !file || !mode || !extractBtn || !exportBtn) return
 
   file.addEventListener('change', (e) => {
     const f = (e.target as HTMLInputElement).files?.[0]
@@ -24,5 +35,7 @@ export function mountToolbar(root: HTMLElement, cb: ToolbarCallbacks): void {
   const emit = (): void => cb.onThreshold(Number(lo.value), Number(hi.value))
   lo.addEventListener('input', emit)
   hi.addEventListener('input', emit)
+  mode.addEventListener('change', () => cb.onMode(mode.value as Mode))
+  extractBtn.addEventListener('click', () => cb.onExtract())
   exportBtn.addEventListener('click', () => cb.onExport())
 }
