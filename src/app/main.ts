@@ -22,7 +22,7 @@ const store = createStore<AppState>({
   source: null,
   lo: 0,
   hi: 90,
-  mode: 'material',
+  mode: 'trennlinien',
   graph: emptyGraph(),
 })
 const base = document.querySelector<HTMLCanvasElement>('#base')

@@ -12,9 +12,13 @@ export function drawOverlay(
   if (!ctx) return
   ctx.clearRect(0, 0, width, height)
 
+  // Scale overlay strokes to the image size so they stay visible when the
+  // canvas is shrunk to fit the stage (a 1px line on a 1200px canvas vanishes).
+  const s = Math.max(1, Math.round(Math.max(width, height) / 400))
+
   // edges
-  ctx.lineWidth = 1
-  ctx.strokeStyle = 'rgba(0, 200, 255, 0.9)'
+  ctx.lineWidth = s
+  ctx.strokeStyle = 'rgba(0, 200, 255, 0.95)'
   ctx.beginPath()
   for (const e of graph.edges) {
     const a = graph.nodes[e.n1]
@@ -26,15 +30,19 @@ export function drawOverlay(
   ctx.stroke()
 
   // nodes
-  ctx.fillStyle = 'rgba(0, 200, 255, 0.9)'
-  for (const n of graph.nodes) ctx.fillRect(n.x - 1, n.y - 1, 2, 2)
+  ctx.fillStyle = 'rgba(0, 200, 255, 0.95)'
+  const d = s * 2
+  for (const n of graph.nodes) ctx.fillRect(n.x - d / 2, n.y - d / 2, d, d)
 
-  // region markers
-  ctx.fillStyle = 'rgba(255, 200, 0, 0.95)'
+  // region markers — filled disc with dark outline so they read on any colour
   for (const r of graph.regions) {
     if (r.kind !== 'region') continue
     ctx.beginPath()
-    ctx.arc(r.x, r.y, 3, 0, Math.PI * 2)
+    ctx.arc(r.x, r.y, s * 2.5, 0, Math.PI * 2)
+    ctx.fillStyle = 'rgba(255, 200, 0, 0.95)'
     ctx.fill()
+    ctx.lineWidth = Math.max(1, s / 2)
+    ctx.strokeStyle = 'rgba(0, 0, 0, 0.8)'
+    ctx.stroke()
   }
 }

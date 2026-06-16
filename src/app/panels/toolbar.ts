@@ -12,8 +12,8 @@ export function mountToolbar(root: HTMLElement, cb: ToolbarCallbacks): void {
   root.innerHTML = `
     <input id="file" type="file" accept="image/*" />
     <select id="mode">
-      <option value="material">Material</option>
-      <option value="trennlinien">Trennlinien</option>
+      <option value="trennlinien">Trennlinien (geologisch)</option>
+      <option value="material" disabled>Material (parkt)</option>
     </select>
     <label>Schwelle unten <input id="lo" type="range" min="0" max="255" value="0" /></label>
     <label>Schwelle oben <input id="hi" type="range" min="0" max="255" value="90" /></label>
