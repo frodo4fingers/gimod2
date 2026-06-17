@@ -2,6 +2,7 @@ import { AlgorithmicEngine } from '../core/engine/algorithmic'
 import type { Mode } from '../core/engine/types'
 import { type RasterImage, downscale, toGrayscale } from '../core/image/raster'
 import { type BinaryImage, binarize } from '../core/image/threshold'
+import { colorSeams, quantizeColors } from '../core/image/segment'
 import { type PLCGraph, emptyGraph } from '../core/plc/graph'
 import { writePoly } from '../core/poly/write'
 import { mountToolbar } from './panels/toolbar'
@@ -28,9 +29,10 @@ const store = createStore<AppState>({
 const base = document.querySelector<HTMLCanvasElement>('#base')
 const overlay = document.querySelector<HTMLCanvasElement>('#overlay')
 
-function currentBinary(): BinaryImage | null {
-  const { source, lo, hi } = store.get()
+function currentMask(): BinaryImage | null {
+  const { source, lo, hi, mode } = store.get()
   if (!source) return null
+  if (mode === 'trennlinien') return colorSeams(quantizeColors(source))
   const gray = toGrayscale(source)
   return binarize(gray, source.width, source.height, lo, hi)
 }
@@ -38,7 +40,7 @@ function currentBinary(): BinaryImage | null {
 function render(): void {
   const { source, graph } = store.get()
   if (!source || !base) return
-  const bin = currentBinary()
+  const bin = currentMask()
   if (bin) drawBinaryPreview(base, source, bin)
   if (overlay) drawOverlay(overlay, graph, source.width, source.height)
 }
@@ -55,7 +57,7 @@ async function loadFile(file: File): Promise<void> {
 }
 
 function runExtract(): void {
-  const bin = currentBinary()
+  const bin = currentMask()
   if (!bin) return
   const { mode } = store.get()
   store.set({ graph: engine.extract(bin, { mode, tolerance: 3 }) })
