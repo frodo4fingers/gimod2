@@ -28,6 +28,13 @@ export function mountToolbar(root: HTMLElement, cb: ToolbarCallbacks): void {
   const exportBtn = root.querySelector<HTMLButtonElement>('#export')
   if (!lo || !hi || !file || !mode || !extractBtn || !exportBtn) return
 
+  const syncControls = (): void => {
+    const isMaterial = mode.value === 'material'
+    lo.disabled = !isMaterial
+    hi.disabled = !isMaterial
+  }
+  syncControls()
+
   file.addEventListener('change', (e) => {
     const f = (e.target as HTMLInputElement).files?.[0]
     if (f) cb.onFile(f)
@@ -35,7 +42,10 @@ export function mountToolbar(root: HTMLElement, cb: ToolbarCallbacks): void {
   const emit = (): void => cb.onThreshold(Number(lo.value), Number(hi.value))
   lo.addEventListener('input', emit)
   hi.addEventListener('input', emit)
-  mode.addEventListener('change', () => cb.onMode(mode.value as Mode))
+  mode.addEventListener('change', () => {
+    syncControls()
+    cb.onMode(mode.value as Mode)
+  })
   extractBtn.addEventListener('click', () => cb.onExtract())
   exportBtn.addEventListener('click', () => cb.onExport())
 }
