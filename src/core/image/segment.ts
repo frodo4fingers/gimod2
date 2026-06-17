@@ -1,0 +1,81 @@
+import type { BinaryImage } from './threshold'
+import type { RasterImage } from './raster'
+
+export interface QuantizeResult {
+  labels: Int32Array // dominant-palette index per pixel
+  palette: Array<[number, number, number]> // RGB centroid of each layer color
+  width: number
+  height: number
+}
+
+// Quantize an image to its dominant colors and assign every pixel to the nearest
+// one. Coarse 12-bit buckets (4 bits/channel) gather candidate colors; only buckets
+// covering >= minFraction of the image survive, so thin antialiased boundary colors
+// are discarded and their pixels snap onto the nearest real layer color.
+export function quantizeColors(src: RasterImage, minFraction = 0.005): QuantizeResult {
+  const { data, width, height } = src
+  const n = width * height
+  const count = new Map<number, number>()
+  const sum = new Map<number, [number, number, number]>()
+  for (let i = 0; i < n; i++) {
+    const r = data[i * 4]
+    const g = data[i * 4 + 1]
+    const b = data[i * 4 + 2]
+    const key = (r >> 4) | ((g >> 4) << 4) | ((b >> 4) << 8)
+    count.set(key, (count.get(key) ?? 0) + 1)
+    const s = sum.get(key)
+    if (s) {
+      s[0] += r
+      s[1] += g
+      s[2] += b
+    } else {
+      sum.set(key, [r, g, b])
+    }
+  }
+
+  const minCount = Math.max(1, Math.floor(n * minFraction))
+  const palette: Array<[number, number, number]> = []
+  const centroid = (key: number, c: number): [number, number, number] => {
+    const s = sum.get(key) as [number, number, number]
+    return [Math.round(s[0] / c), Math.round(s[1] / c), Math.round(s[2] / c)]
+  }
+  for (const [key, c] of count) {
+    if (c >= minCount) palette.push(centroid(key, c))
+  }
+  if (palette.length === 0) {
+    for (const [key, c] of count) palette.push(centroid(key, c))
+  }
+
+  const labels = new Int32Array(n)
+  for (let i = 0; i < n; i++) {
+    const r = data[i * 4]
+    const g = data[i * 4 + 1]
+    const b = data[i * 4 + 2]
+    let best = 0
+    let bestD = Number.POSITIVE_INFINITY
+    for (let k = 0; k < palette.length; k++) {
+      const p = palette[k]
+      const dr = r - p[0]
+      const dg = g - p[1]
+      const db = b - p[2]
+      const d = dr * dr + dg * dg + db * db
+      if (d < bestD) {
+        bestD = d
+        best = k
+      }
+    }
+    labels[i] = best
+  }
+  return { labels, palette, width, height }
+}
+
+// Color seams: foreground where any 4-neighbor has a different palette label. The
+// resulting curves are closed and continuous (region boundaries always close), which
+// is exactly what the skeleton pipeline expects. (Defined in Task 2.)
+export function colorSeams(q: {
+  labels: Int32Array
+  width: number
+  height: number
+}): BinaryImage {
+  throw new Error('not implemented')
+}
