@@ -29,7 +29,17 @@ describe('quantizeColors', () => {
 
   it('drops a sub-threshold antialiased pixel and snaps it to the nearest layer', () => {
     // 4 black, 1 mid-gray, 4 white. minFraction 0.3 -> minCount 2, so gray (count 1) is excluded.
-    const img = raster(9, 1, [BLACK, BLACK, BLACK, BLACK, [128, 128, 128], WHITE, WHITE, WHITE, WHITE])
+    const img = raster(9, 1, [
+      BLACK,
+      BLACK,
+      BLACK,
+      BLACK,
+      [128, 128, 128],
+      WHITE,
+      WHITE,
+      WHITE,
+      WHITE,
+    ])
     const q = quantizeColors(img, 0.3)
     expect(q.palette).toHaveLength(2)
     // gray (128) is nearer white (255) than black (0), so it joins the white layer.

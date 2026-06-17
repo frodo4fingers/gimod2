@@ -1,5 +1,5 @@
-import type { BinaryImage } from './threshold'
 import type { RasterImage } from './raster'
+import type { BinaryImage } from './threshold'
 
 export interface QuantizeResult {
   labels: Int32Array // dominant-palette index per pixel
