@@ -18,7 +18,12 @@ describe('skeletonize', () => {
     let has2x2 = false
     for (let y = 0; y < 4; y++) {
       for (let x = 0; x < 4; x++) {
-        if (r.data[y * 5 + x] && r.data[y * 5 + x + 1] && r.data[(y + 1) * 5 + x] && r.data[(y + 1) * 5 + x + 1]) {
+        if (
+          r.data[y * 5 + x] &&
+          r.data[y * 5 + x + 1] &&
+          r.data[(y + 1) * 5 + x] &&
+          r.data[(y + 1) * 5 + x + 1]
+        ) {
           has2x2 = true
         }
       }

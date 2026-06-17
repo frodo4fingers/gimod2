@@ -1,6 +1,7 @@
 import type { BinaryImage } from '../image/threshold'
-import { type PLCGraph, emptyGraph } from '../plc/graph'
+import type { PLCGraph } from '../plc/graph'
 import type { Point } from '../plc/interior-point'
+import { extractTrennlinien } from '../skeleton/trennlinien'
 import { labelComponents } from '../trace/components'
 import { simplifyCollinear, traceContour } from '../trace/contour'
 import { ringsToPlc } from '../trace/rings-to-plc'
@@ -13,7 +14,7 @@ export class AlgorithmicEngine implements Engine {
 
   extract(image: BinaryImage, params: ExtractParams): PLCGraph {
     if (params.mode === 'material') return extractMaterial(image)
-    return emptyGraph() // Trennlinien → Milestone 3
+    return extractTrennlinien(image, params.tolerance)
   }
 }
 

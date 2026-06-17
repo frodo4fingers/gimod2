@@ -58,7 +58,10 @@ export function buildSkeletonGraph(skel: BinaryImage): SkeletonGraph {
           const key = pair(startIdx, nIdx)
           if (directEdges.has(key)) continue
           directEdges.add(key)
-          polylines.push([{ x, y }, { x: nx, y: ny }])
+          polylines.push([
+            { x, y },
+            { x: nx, y: ny },
+          ])
           continue
         }
         if (consumed.has(nIdx)) continue
