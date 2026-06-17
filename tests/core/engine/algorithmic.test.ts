@@ -46,11 +46,13 @@ describe('AlgorithmicEngine', () => {
     expect(g).toEqual({ nodes: [], edges: [], regions: [], holes: [] })
   })
 
-  it('trennlinien: two separator lines make two layer regions, sky dropped', () => {
+  it('trennlinien: a closed frame keeps every band between the separator lines', () => {
     const e = new AlgorithmicEngine()
+    // 11x13 binary mask with two full-width separators (rows y=4, y=8). With the
+    // frame closed on all four sides this yields three bands: rows 0-3, 5-7, 9-11.
     const g = e.extract(twoLineImage(), { mode: 'trennlinien', tolerance: 3 })
-    expect(g.regions).toHaveLength(2)
-    expect(g.regions.map((r) => r.marker)).toEqual([1, 2])
+    expect(g.regions).toHaveLength(3)
+    expect(g.regions.map((r) => r.marker)).toEqual([1, 2, 3])
     for (const r of g.regions) {
       expect(r.x).toBeGreaterThan(0)
       expect(r.x).toBeLessThan(10)

@@ -20,8 +20,9 @@ export function extractTrennlinien(image: BinaryImage, tolerance: number): PLCGr
   const simplified = polylines.map((pl) => rdp(pl, eps))
   const snapped = snapLooseEnds(simplified, width, height, tolerance)
 
-  // Outer frame: left, right, bottom. The top stays open so the face above the
-  // topography line touches the border and is dropped as background.
+  // Outer frame: all four sides. In a filled color map every region is a real
+  // layer, so the frame seals the outermost layers against the image border
+  // instead of letting them leak out and be dropped.
   const frame: Point[][] = [
     [
       { x: 0, y: 0 },
@@ -34,6 +35,10 @@ export function extractTrennlinien(image: BinaryImage, tolerance: number): PLCGr
     [
       { x: 0, y: height - 1 },
       { x: width - 1, y: height - 1 },
+    ],
+    [
+      { x: 0, y: 0 },
+      { x: width - 1, y: 0 },
     ],
   ]
   const allLines = [...snapped, ...frame]
