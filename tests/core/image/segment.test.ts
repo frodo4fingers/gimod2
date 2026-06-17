@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { RasterImage } from '../../../src/core/image/raster'
-import { quantizeColors } from '../../../src/core/image/segment'
+import { colorSeams, quantizeColors } from '../../../src/core/image/segment'
 
 // Build an RGBA RasterImage from a flat list of [r,g,b] triples (alpha = 255).
 function raster(width: number, height: number, rgb: number[][]): RasterImage {
@@ -34,5 +34,22 @@ describe('quantizeColors', () => {
     expect(q.palette).toHaveLength(2)
     // gray (128) is nearer white (255) than black (0), so it joins the white layer.
     expect(q.labels[4]).toBe(q.labels[5])
+  })
+})
+
+describe('colorSeams', () => {
+  it('marks both pixels straddling a horizontal label change', () => {
+    const labels = Int32Array.from([0, 0, 1, 1])
+    const seams = colorSeams({ labels, width: 4, height: 1 })
+    expect(Array.from(seams.data)).toEqual([0, 1, 1, 0])
+  })
+
+  it('marks the seam between two stacked regions', () => {
+    // 3x3, top row label 0, middle+bottom label 1 -> seam on rows 0 and 1.
+    const labels = Int32Array.from([0, 0, 0, 1, 1, 1, 1, 1, 1])
+    const seams = colorSeams({ labels, width: 3, height: 3 })
+    expect(Array.from(seams.data.slice(0, 3))).toEqual([1, 1, 1]) // row 0 all seam
+    expect(Array.from(seams.data.slice(3, 6))).toEqual([1, 1, 1]) // row 1 all seam
+    expect(Array.from(seams.data.slice(6, 9))).toEqual([0, 0, 0]) // row 2 interior
   })
 })

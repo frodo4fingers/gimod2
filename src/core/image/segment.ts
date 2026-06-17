@@ -71,11 +71,25 @@ export function quantizeColors(src: RasterImage, minFraction = 0.005): QuantizeR
 
 // Color seams: foreground where any 4-neighbor has a different palette label. The
 // resulting curves are closed and continuous (region boundaries always close), which
-// is exactly what the skeleton pipeline expects. (Defined in Task 2.)
+// is exactly what the skeleton pipeline expects.
 export function colorSeams(q: {
   labels: Int32Array
   width: number
   height: number
 }): BinaryImage {
-  throw new Error('not implemented')
+  const { labels, width, height } = q
+  const data = new Uint8Array(width * height)
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const i = y * width + x
+      const l = labels[i]
+      const diff =
+        (x > 0 && labels[i - 1] !== l) ||
+        (x < width - 1 && labels[i + 1] !== l) ||
+        (y > 0 && labels[i - width] !== l) ||
+        (y < height - 1 && labels[i + width] !== l)
+      if (diff) data[i] = 1
+    }
+  }
+  return { data, width, height }
 }
