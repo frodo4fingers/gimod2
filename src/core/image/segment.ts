@@ -12,7 +12,17 @@ export interface QuantizeResult {
 // one. Coarse 12-bit buckets (4 bits/channel) gather candidate colors; only buckets
 // covering >= minFraction of the image survive, so thin antialiased boundary colors
 // are discarded and their pixels snap onto the nearest real layer color.
-export function quantizeColors(src: RasterImage, minFraction = 0.005): QuantizeResult {
+//
+// One perceptual band can straddle a 4-bit bucket edge and split into two or three
+// near-identical centroids; left alone they fight pixel-by-pixel over the band and
+// shatter it into salt-and-pepper labels. So after thresholding, candidate centroids
+// are visited most-frequent first and any later centroid within mergeDist (Euclidean
+// RGB) of a kept one is dropped — collapsing each band to a single color.
+export function quantizeColors(
+  src: RasterImage,
+  minFraction = 0.005,
+  mergeDist = 30,
+): QuantizeResult {
   const { data, width, height } = src
   const n = width * height
   const count = new Map<number, number>()
@@ -34,16 +44,27 @@ export function quantizeColors(src: RasterImage, minFraction = 0.005): QuantizeR
   }
 
   const minCount = Math.max(1, Math.floor(n * minFraction))
-  const palette: Array<[number, number, number]> = []
   const centroid = (key: number, c: number): [number, number, number] => {
     const s = sum.get(key) as [number, number, number]
     return [Math.round(s[0] / c), Math.round(s[1] / c), Math.round(s[2] / c)]
   }
-  for (const [key, c] of count) {
-    if (c >= minCount) palette.push(centroid(key, c))
-  }
-  if (palette.length === 0) {
-    for (const [key, c] of count) palette.push(centroid(key, c))
+  // Candidate centroids, most-frequent first. Fall back to every bucket when the
+  // threshold rejects all of them (e.g. a smooth gradient with no dominant color).
+  let candidates = [...count].filter(([, c]) => c >= minCount)
+  if (candidates.length === 0) candidates = [...count]
+  candidates.sort((a, b) => b[1] - a[1])
+
+  const mergeSq = mergeDist * mergeDist
+  const palette: Array<[number, number, number]> = []
+  for (const [key, c] of candidates) {
+    const p = centroid(key, c)
+    const dup = palette.some((q) => {
+      const dr = p[0] - q[0]
+      const dg = p[1] - q[1]
+      const db = p[2] - q[2]
+      return dr * dr + dg * dg + db * db < mergeSq
+    })
+    if (!dup) palette.push(p)
   }
 
   const labels = new Int32Array(n)

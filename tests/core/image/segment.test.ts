@@ -27,6 +27,20 @@ describe('quantizeColors', () => {
     expect(q.labels[0]).not.toBe(q.labels[2])
   })
 
+  it('merges two near-identical frequent colors into one palette entry', () => {
+    // One perceptual band split across a 4-bit bucket edge: (188,130,40) and
+    // (206,130,40) land in different 12-bit buckets but are < mergeDist apart, so
+    // they collapse to a single layer instead of fighting over the band. A distinct
+    // color stays separate.
+    const a = [188, 130, 40]
+    const b = [206, 130, 40]
+    const img = raster(6, 1, [a, a, b, b, WHITE, WHITE])
+    const q = quantizeColors(img)
+    expect(q.palette).toHaveLength(2)
+    expect(q.labels[0]).toBe(q.labels[2]) // a and b share one label
+    expect(q.labels[0]).not.toBe(q.labels[4]) // white is its own layer
+  })
+
   it('drops a sub-threshold antialiased pixel and snaps it to the nearest layer', () => {
     // 4 black, 1 mid-gray, 4 white. minFraction 0.3 -> minCount 2, so gray (count 1) is excluded.
     const img = raster(9, 1, [
