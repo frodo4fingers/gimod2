@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { RasterImage } from '../../../src/core/image/raster'
-import { colorSeams, quantizeColors } from '../../../src/core/image/segment'
+import { colorSeams, denoiseLabels, quantizeColors } from '../../../src/core/image/segment'
 
 // Build an RGBA RasterImage from a flat list of [r,g,b] triples (alpha = 255).
 function raster(width: number, height: number, rgb: number[][]): RasterImage {
@@ -58,6 +58,31 @@ describe('quantizeColors', () => {
     expect(q.palette).toHaveLength(2)
     // gray (128) is nearer white (255) than black (0), so it joins the white layer.
     expect(q.labels[4]).toBe(q.labels[5])
+  })
+})
+
+describe('denoiseLabels', () => {
+  const pal: Array<[number, number, number]> = [
+    [0, 0, 0],
+    [255, 255, 255],
+  ]
+
+  it('dissolves a sub-threshold speck into its dominant neighbour', () => {
+    // 6x6 all label 0 except one stray label-1 pixel at the centre. Threshold for
+    // 36 px is the 16 px floor, so the size-1 speck merges back into label 0.
+    const labels = new Int32Array(36) // all 0
+    labels[14] = 1 // (x=2,y=2)
+    const out = denoiseLabels({ labels, palette: pal, width: 6, height: 6 })
+    expect(out.labels[14]).toBe(0)
+    expect(Array.from(out.labels).every((l) => l === 0)).toBe(true)
+  })
+
+  it('leaves a large region untouched', () => {
+    // Left half label 0, right half label 1: both 18 px, above the 16 px floor.
+    const labels = new Int32Array(36)
+    for (let y = 0; y < 6; y++) for (let x = 3; x < 6; x++) labels[y * 6 + x] = 1
+    const out = denoiseLabels({ labels, palette: pal, width: 6, height: 6 })
+    expect(Array.from(out.labels)).toEqual(Array.from(labels))
   })
 })
 

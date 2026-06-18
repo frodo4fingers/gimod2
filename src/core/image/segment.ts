@@ -90,6 +90,85 @@ export function quantizeColors(
   return { labels, palette, width, height }
 }
 
+// Remove speckle from a label map: any 4-connected component smaller than minArea
+// is dissolved into the neighbouring label that borders it most. Antialiased pixels
+// along a boundary snap to whichever real layer is nearer, but the loser still leaves
+// pin-sized blobs that would otherwise each become a spurious meshed region. Genuine
+// thin layers run the width of the image, so they stay far above the threshold; real
+// faults are boundaries between large blocks and are untouched. Iterated so chains of
+// adjacent specks collapse. minArea defaults to 0.05% of the image (min 16 px).
+export function denoiseLabels(q: QuantizeResult, minArea = 0): QuantizeResult {
+  const { labels, palette, width, height } = q
+  const n = width * height
+  const out = Int32Array.from(labels)
+  const threshold = minArea > 0 ? minArea : Math.max(16, Math.floor(n * 0.0005))
+  const comp = new Int32Array(n)
+  const stack: number[] = []
+
+  for (let pass = 0; pass < 8; pass++) {
+    comp.fill(-1)
+    let merged = 0
+    for (let seed = 0; seed < n; seed++) {
+      if (comp[seed] !== -1) continue
+      const l = out[seed]
+      const cells: number[] = []
+      stack.length = 0
+      stack.push(seed)
+      comp[seed] = seed
+      while (stack.length > 0) {
+        const i = stack.pop() as number
+        cells.push(i)
+        const x = i % width
+        const y = (i / width) | 0
+        if (x > 0 && comp[i - 1] === -1 && out[i - 1] === l) {
+          comp[i - 1] = seed
+          stack.push(i - 1)
+        }
+        if (x < width - 1 && comp[i + 1] === -1 && out[i + 1] === l) {
+          comp[i + 1] = seed
+          stack.push(i + 1)
+        }
+        if (y > 0 && comp[i - width] === -1 && out[i - width] === l) {
+          comp[i - width] = seed
+          stack.push(i - width)
+        }
+        if (y < height - 1 && comp[i + width] === -1 && out[i + width] === l) {
+          comp[i + width] = seed
+          stack.push(i + width)
+        }
+      }
+      if (cells.length >= threshold) continue
+
+      const tally = new Map<number, number>()
+      for (const i of cells) {
+        const x = i % width
+        const y = (i / width) | 0
+        if (x > 0 && out[i - 1] !== l) tally.set(out[i - 1], (tally.get(out[i - 1]) ?? 0) + 1)
+        if (x < width - 1 && out[i + 1] !== l)
+          tally.set(out[i + 1], (tally.get(out[i + 1]) ?? 0) + 1)
+        if (y > 0 && out[i - width] !== l)
+          tally.set(out[i - width], (tally.get(out[i - width]) ?? 0) + 1)
+        if (y < height - 1 && out[i + width] !== l)
+          tally.set(out[i + width], (tally.get(out[i + width]) ?? 0) + 1)
+      }
+      let bestLabel = l
+      let bestCount = 0
+      for (const [k, c] of tally) {
+        if (c > bestCount) {
+          bestCount = c
+          bestLabel = k
+        }
+      }
+      if (bestCount > 0 && bestLabel !== l) {
+        for (const i of cells) out[i] = bestLabel
+        merged++
+      }
+    }
+    if (merged === 0) break
+  }
+  return { labels: out, palette, width, height }
+}
+
 // Color seams: foreground where any 4-neighbor has a different palette label. The
 // resulting curves are closed and continuous (region boundaries always close), which
 // is exactly what the skeleton pipeline expects.
