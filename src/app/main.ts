@@ -1,10 +1,11 @@
 import { AlgorithmicEngine } from '../core/engine/algorithmic'
 import type { Mode } from '../core/engine/types'
 import { type RasterImage, downscale, toGrayscale } from '../core/image/raster'
-import { colorSeams, quantizeColors } from '../core/image/segment'
+import { colorSeams, denoiseLabels, quantizeColors } from '../core/image/segment'
 import { type BinaryImage, binarize } from '../core/image/threshold'
 import { type PLCGraph, emptyGraph } from '../core/plc/graph'
 import { writePoly } from '../core/poly/write'
+import { mountLoupe } from './panels/loupe'
 import { mountToolbar } from './panels/toolbar'
 import { drawBinaryPreview } from './render/base-layer'
 import { drawOverlay } from './render/overlay'
@@ -28,11 +29,14 @@ const store = createStore<AppState>({
 })
 const base = document.querySelector<HTMLCanvasElement>('#base')
 const overlay = document.querySelector<HTMLCanvasElement>('#overlay')
+const stack = document.querySelector<HTMLElement>('#canvas-stack')
+const loupe = document.querySelector<HTMLCanvasElement>('#loupe')
+if (stack && base && overlay && loupe) mountLoupe({ stack, base, overlay, loupe })
 
 function currentMask(): BinaryImage | null {
   const { source, lo, hi, mode } = store.get()
   if (!source) return null
-  if (mode === 'trennlinien') return colorSeams(quantizeColors(source))
+  if (mode === 'trennlinien') return colorSeams(denoiseLabels(quantizeColors(source)))
   const gray = toGrayscale(source)
   return binarize(gray, source.width, source.height, lo, hi)
 }
