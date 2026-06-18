@@ -1,13 +1,24 @@
 # GIMod 2.0 — Task Tracker & Session Handoff
 
-_Last updated: 2026-06-15 (end of session)_
+_Last updated: 2026-06-18 (end of session)_
 
-## ▶ Resume here tomorrow
-1. `cd /home/fd/projects/private/gimod2` — you're on `main`, clean tree, 16 tests green.
-2. Read the Milestone 2 plan: `docs/superpowers/plans/2026-06-15-gimod2-material.md` (fully specified, TDD, 6 tasks).
-3. Branch: `git checkout -b milestone-2-material`.
-4. Execute M2 Tasks 1→6 in order (checklist below). Assistant writes code + tests; **you** run the `! npm …` commands and paste results.
-5. When all green + browser-verified → fast-forward merge M2 to `main`, then start Milestone 3 (write its plan first, same brainstorming-locked → writing-plans → execute pattern).
+## ▶ Resume here tomorrow (2026-06-19) — Milestone 3c
+On branch `milestone-3b-color-segmentation`. M1/M2/M3 merged to `main`. M3b (color
+segmentation) works and is committed here but NOT merged. M2/M3 checklists below are
+historical.
+
+1. `cd /home/fd/projects/private/gimod2`.
+2. Run `{ npx vitest run; npm run typecheck; npm run lint; } > test.log 2>&1` and paste
+   test.log — fix any loupe (commit 5b99925) type/lint nit first.
+3. Read the approved plan: `/home/fd/.claude/plans/glistening-spinning-raccoon.md`
+   (label-boundary tracer — fixes the 163-vs-32 over-segmentation from 1-px-thin layers
+   shattering the seam-mask/skeleton pipeline; trace boundaries on the crack lattice).
+4. Build `src/core/trace/label-boundaries.ts` + tests + engine/main wiring per the plan.
+   Assistant writes code+tests; **you** run the `! npm …` commands and paste results.
+5. Verify on `gimod_test_0a.png` (~32 markers, no shatter; loupe shows clean boundaries),
+   re-confirm `gimod_test_1.png` (~5). Then ff-merge → `main`, `graphify update .`.
+
+Full detail in auto-memory `gimod2-project.md`.
 
 ## Operating procedure (this environment)
 - Assistant writes all code & tests with Write/Edit.
