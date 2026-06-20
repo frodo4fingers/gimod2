@@ -16,8 +16,10 @@ const SIZE = 260 // loupe is SIZE x SIZE device px
 export function mountLoupe({ stack, base, overlay, loupe }: LoupeEls): void {
   loupe.width = SIZE
   loupe.height = SIZE
-  const ctx = loupe.getContext('2d')
-  if (!ctx) return
+  const maybeCtx = loupe.getContext('2d')
+  if (!maybeCtx) return
+  // Bind to a non-nullable type so the narrowing survives into the draw() closure.
+  const ctx: CanvasRenderingContext2D = maybeCtx
   let zoom = 8
   let lastEvent: MouseEvent | null = null
 
