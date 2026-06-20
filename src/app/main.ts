@@ -63,8 +63,12 @@ async function loadFile(file: File): Promise<void> {
 function runExtract(): void {
   const bin = currentMask()
   if (!bin) return
-  const { mode } = store.get()
-  store.set({ graph: engine.extract(bin, { mode, tolerance: 3 }) })
+  const { source, mode } = store.get()
+  // For trennlinien, trace regions off the colour label map directly (crack-lattice
+  // boundaries don't shatter thin layers the way the seam-mask/skeleton path does).
+  const labels =
+    source && mode === 'trennlinien' ? denoiseLabels(quantizeColors(source)) : undefined
+  store.set({ graph: engine.extract(bin, { mode, tolerance: 3, labels }) })
 }
 
 function exportPoly(): void {

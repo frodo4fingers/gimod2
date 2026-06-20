@@ -4,6 +4,7 @@ import type { Point } from '../plc/interior-point'
 import { extractTrennlinien } from '../skeleton/trennlinien'
 import { labelComponents } from '../trace/components'
 import { simplifyCollinear, traceContour } from '../trace/contour'
+import { traceLabelBoundaries } from '../trace/label-boundaries'
 import { ringsToPlc } from '../trace/rings-to-plc'
 import type { Engine, ExtractParams } from './types'
 
@@ -14,6 +15,7 @@ export class AlgorithmicEngine implements Engine {
 
   extract(image: BinaryImage, params: ExtractParams): PLCGraph {
     if (params.mode === 'material') return extractMaterial(image)
+    if (params.labels) return traceLabelBoundaries(params.labels, params.tolerance)
     return extractTrennlinien(image, params.tolerance)
   }
 }

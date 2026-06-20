@@ -6,6 +6,9 @@ export type Mode = 'material' | 'trennlinien'
 export interface ExtractParams {
   mode: Mode
   tolerance: number
+  // Colour label map for trennlinien: when present, region boundaries are traced
+  // directly off the crack lattice instead of the seam-mask/skeleton fallback.
+  labels?: { labels: Int32Array; width: number; height: number }
 }
 
 export interface Engine {
