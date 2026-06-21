@@ -62,6 +62,57 @@ body {
 button {
   cursor: pointer;
 }
+.region-list-header {
+  font-weight: 600;
+  font-size: 0.85rem;
+  margin-bottom: 0.4rem;
+}
+.region-row {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.2rem 0.3rem;
+  border-radius: 4px;
+  cursor: pointer;
+}
+.region-row:hover {
+  background: rgba(127, 127, 127, 0.15);
+}
+.region-row.selected {
+  background: rgba(255, 200, 0, 0.25);
+  outline: 1px solid rgba(255, 200, 0, 0.8);
+}
+.region-row.hidden {
+  opacity: 0.5;
+}
+.region-row .swatch {
+  width: 16px;
+  height: 16px;
+  border-radius: 3px;
+  border: 1px solid rgba(127, 127, 127, 0.6);
+  flex: 0 0 auto;
+}
+.region-row .marker {
+  width: 3.2rem;
+}
+.region-row .coords {
+  font-size: 0.7rem;
+  opacity: 0.7;
+  flex: 1 1 auto;
+  white-space: nowrap;
+}
+.region-row .kind {
+  font-size: 0.7rem;
+  max-width: 6rem;
+}
+.region-row .hide,
+.region-row .del {
+  border: none;
+  background: none;
+  padding: 0 0.15rem;
+  font-size: 0.85rem;
+  line-height: 1;
+}
 #loupe {
   position: fixed;
   width: 260px;
