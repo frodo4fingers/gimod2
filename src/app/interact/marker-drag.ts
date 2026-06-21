@@ -13,6 +13,7 @@ export interface DragMarker {
 
 export interface MarkerDragDeps {
   base: HTMLCanvasElement
+  enabled(): boolean // false when another gesture (e.g. scale ref) owns the canvas
   markers(): DragMarker[] // currently pickable markers (visible, non-background)
   hitRadius(): number // pick radius in image px
   onSelect(id: number | null): void
@@ -42,6 +43,7 @@ export function mountMarkerDrag(stack: HTMLElement, deps: MarkerDragDeps): void 
   }
 
   stack.addEventListener('pointerdown', (e) => {
+    if (!deps.enabled()) return
     const id = nearest(e.clientX, e.clientY)
     if (id === null) {
       deps.onSelect(null)

@@ -3,6 +3,7 @@ import type { PLCGraph } from '../../core/plc/graph'
 export interface OverlayOptions {
   hidden?: Set<number> // region ids to omit
   selection?: number | null // region id to highlight
+  scaleSeg?: { a: { x: number; y: number }; b: { x: number; y: number } } | null // scale ref preview
 }
 
 export function drawOverlay(
@@ -55,5 +56,18 @@ export function drawOverlay(
     ctx.lineWidth = selected ? s : Math.max(1, s / 2)
     ctx.strokeStyle = selected ? 'rgba(255, 255, 255, 0.95)' : 'rgba(0, 0, 0, 0.8)'
     ctx.stroke()
+  }
+
+  // Scale reference segment (while the user is dragging it out).
+  const seg = opts.scaleSeg
+  if (seg) {
+    ctx.lineWidth = s
+    ctx.strokeStyle = 'rgba(0, 255, 120, 0.95)'
+    ctx.beginPath()
+    ctx.moveTo(seg.a.x, seg.a.y)
+    ctx.lineTo(seg.b.x, seg.b.y)
+    ctx.stroke()
+    ctx.fillStyle = 'rgba(0, 255, 120, 0.95)'
+    for (const p of [seg.a, seg.b]) ctx.fillRect(p.x - s, p.y - s, s * 2, s * 2)
   }
 }

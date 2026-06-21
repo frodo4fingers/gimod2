@@ -6,9 +6,15 @@ export interface ToolbarCallbacks {
   onMode(mode: Mode): void
   onExtract(): void
   onExport(): void
+  onScaleMode(): void // toggle the scale-reference gesture
+  onScaleReset(): void // reset scale back to 1 px = 1 unit
 }
 
-export function mountToolbar(root: HTMLElement, cb: ToolbarCallbacks): void {
+export interface ToolbarHandle {
+  setScale(scale: number, active: boolean): void
+}
+
+export function mountToolbar(root: HTMLElement, cb: ToolbarCallbacks): ToolbarHandle {
   root.innerHTML = `
     <input id="file" type="file" accept="image/*" />
     <select id="mode">
@@ -18,6 +24,9 @@ export function mountToolbar(root: HTMLElement, cb: ToolbarCallbacks): void {
     <label>Schwelle unten <input id="lo" type="range" min="0" max="255" value="0" /></label>
     <label>Schwelle oben <input id="hi" type="range" min="0" max="255" value="90" /></label>
     <button id="extract" type="button">Erkennen</button>
+    <button id="scale" type="button">Maßstab setzen</button>
+    <span id="scale-readout">1 px = 1 Einheit</span>
+    <button id="scale-reset" type="button">↺</button>
     <button id="export" type="button">Export .poly</button>
   `
   const lo = root.querySelector<HTMLInputElement>('#lo')
@@ -26,7 +35,11 @@ export function mountToolbar(root: HTMLElement, cb: ToolbarCallbacks): void {
   const mode = root.querySelector<HTMLSelectElement>('#mode')
   const extractBtn = root.querySelector<HTMLButtonElement>('#extract')
   const exportBtn = root.querySelector<HTMLButtonElement>('#export')
-  if (!lo || !hi || !file || !mode || !extractBtn || !exportBtn) return
+  const scaleBtn = root.querySelector<HTMLButtonElement>('#scale')
+  const scaleReset = root.querySelector<HTMLButtonElement>('#scale-reset')
+  const scaleReadout = root.querySelector<HTMLSpanElement>('#scale-readout')
+  if (!lo || !hi || !file || !mode || !extractBtn || !exportBtn) return { setScale: () => {} }
+  if (!scaleBtn || !scaleReset || !scaleReadout) return { setScale: () => {} }
 
   const syncControls = (): void => {
     const isMaterial = mode.value === 'material'
@@ -48,4 +61,15 @@ export function mountToolbar(root: HTMLElement, cb: ToolbarCallbacks): void {
   })
   extractBtn.addEventListener('click', () => cb.onExtract())
   exportBtn.addEventListener('click', () => cb.onExport())
+  scaleBtn.addEventListener('click', () => cb.onScaleMode())
+  scaleReset.addEventListener('click', () => cb.onScaleReset())
+
+  return {
+    setScale(scale, active) {
+      scaleBtn.classList.toggle('active', active)
+      scaleBtn.textContent = active ? 'Strecke ziehen…' : 'Maßstab setzen'
+      const unit = scale === 1 ? '1 px = 1 Einheit' : `1 px = ${scale.toPrecision(4)} Einheiten`
+      scaleReadout.textContent = unit
+    },
+  }
 }

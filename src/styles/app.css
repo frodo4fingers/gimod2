@@ -62,6 +62,16 @@ body {
 button {
   cursor: pointer;
 }
+#toolbar button.active {
+  background: #ffc800;
+  color: #000;
+  font-weight: 600;
+}
+#scale-readout {
+  font-size: 0.8rem;
+  opacity: 0.8;
+  white-space: nowrap;
+}
 .region-list-header {
   font-weight: 600;
   font-size: 0.85rem;
