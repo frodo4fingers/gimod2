@@ -11,7 +11,7 @@ import {
 import { type BinaryImage, binarize } from '../core/image/threshold'
 import { type PLCGraph, type RegionKind, emptyGraph } from '../core/plc/graph'
 import { writePoly } from '../core/poly/write'
-import { clientToImage } from './interact/canvas-coords'
+import { type DragMarker, mountMarkerDrag } from './interact/marker-drag'
 import { mountLoupe } from './panels/loupe'
 import { type RegionRow, mountRegionList } from './panels/region-list'
 import { mountToolbar } from './panels/toolbar'
@@ -179,29 +179,30 @@ regionList = sidebar
     })
   : null
 
-// Click a marker on the canvas to select its region (toggles off if already selected).
-function pickRegionAt(clientX: number, clientY: number): void {
-  const { source, graph, hidden, selection } = store.get()
-  if (!source || !base) return
-  const p = clientToImage(base, clientX, clientY)
-  if (!p) return
-  const s = Math.max(1, Math.round(Math.max(source.width, source.height) / 400))
-  const hitR = s * 5 // generous radius in image px
-  let best: number | null = null
-  let bestD = hitR * hitR
-  for (const r of graph.regions) {
-    if (r.kind === 'background' || hidden.has(r.id)) continue
-    const dx = r.x - p.x
-    const dy = r.y - p.y
-    const d = dx * dx + dy * dy
-    if (d <= bestD) {
-      bestD = d
-      best = r.id
-    }
-  }
-  if (best !== null) store.set({ selection: best === selection ? null : best })
+// Pickable markers (visible, non-background) and the pick/hit radius in image px.
+function pickableMarkers(): DragMarker[] {
+  const { graph, hidden } = store.get()
+  return graph.regions
+    .filter((r) => r.kind !== 'background' && !hidden.has(r.id))
+    .map((r) => ({ id: r.id, x: r.x, y: r.y }))
 }
-if (stack) stack.addEventListener('click', (e) => pickRegionAt(e.clientX, e.clientY))
+function hitRadius(): number {
+  const { source } = store.get()
+  if (!source) return 5
+  return Math.max(1, Math.round(Math.max(source.width, source.height) / 400)) * 5
+}
+function moveRegion(id: number, x: number, y: number): void {
+  setRegions((rs) => rs.map((r) => (r.id === id ? { ...r, x, y } : r)))
+}
+if (stack && base) {
+  mountMarkerDrag(stack, {
+    base,
+    markers: pickableMarkers,
+    hitRadius,
+    onSelect: (id) => store.set({ selection: id }),
+    onMove: moveRegion,
+  })
+}
 
 function handlePasteImage(e: ClipboardEvent): void {
   const items = e.clipboardData?.items
