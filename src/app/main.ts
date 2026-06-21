@@ -12,6 +12,7 @@ import { type BinaryImage, binarize } from '../core/image/threshold'
 import { type PLCGraph, type RegionKind, emptyGraph } from '../core/plc/graph'
 import { writePoly } from '../core/poly/write'
 import { type DragMarker, mountMarkerDrag } from './interact/marker-drag'
+import { type Pt, mountScaleRef } from './interact/scale-ref'
 import { mountLoupe } from './panels/loupe'
 import { type RegionRow, mountRegionList } from './panels/region-list'
 import { mountToolbar } from './panels/toolbar'
@@ -28,7 +29,10 @@ interface AppState {
   selection: number | null // selected region id, or null
   hidden: Set<number> // region ids hidden from the overlay (UI-only, not in the graph)
   scale: number // px -> export unit (e.g. metres); 1 until a scale reference is set
+  interactMode: InteractMode // which canvas gesture is active
 }
+
+type InteractMode = 'select' | 'scale'
 
 const engine = new AlgorithmicEngine()
 const store = createStore<AppState>({
@@ -40,6 +44,7 @@ const store = createStore<AppState>({
   selection: null,
   hidden: new Set(),
   scale: 1,
+  interactMode: 'select',
 })
 const base = document.querySelector<HTMLCanvasElement>('#base')
 const overlay = document.querySelector<HTMLCanvasElement>('#overlay')
@@ -47,8 +52,11 @@ const stack = document.querySelector<HTMLElement>('#canvas-stack')
 const loupe = document.querySelector<HTMLCanvasElement>('#loupe')
 if (stack && base && overlay && loupe) mountLoupe({ stack, base, overlay, loupe })
 
-// Assigned once the sidebar is mounted below; render() (defined earlier) updates it.
+// Assigned once mounted below; render() (defined earlier) updates them.
 let regionList: ReturnType<typeof mountRegionList> | null = null
+let toolbar: ReturnType<typeof mountToolbar> | null = null
+// In-progress scale-reference segment, drawn on the overlay while being dragged out.
+let scalePreview: { a: Pt; b: Pt } | null = null
 
 // Near-black threshold for separator/fault/text marks on a geological map. Pixels darker
 // than this on every channel are pulled out of the fill palette and reabsorbed into the
@@ -93,13 +101,31 @@ function buildRows(): RegionRow[] {
   }))
 }
 
+// The base preview (colour pipeline → mask composite) is expensive, so it is only
+// recomputed when an input that affects it changes (image, mode, thresholds). Edits like
+// marker drags change only the graph and redraw the cheap overlay, leaving the base alone.
+let baseSource: RasterImage | null = null
+let baseKey = ''
 function render(): void {
-  const { source, graph, selection, hidden } = store.get()
+  const st = store.get()
   regionList?.update(buildRows())
+  toolbar?.setScale(st.scale, st.interactMode === 'scale')
+  const { source } = st
   if (!source || !base) return
-  const bin = currentMask()
-  if (bin) drawBinaryPreview(base, source, bin)
-  if (overlay) drawOverlay(overlay, graph, source.width, source.height, { hidden, selection })
+  const key = `${st.mode}:${st.lo}:${st.hi}`
+  if (source !== baseSource || key !== baseKey) {
+    const bin = currentMask()
+    if (bin) drawBinaryPreview(base, source, bin)
+    baseSource = source
+    baseKey = key
+  }
+  if (overlay) {
+    drawOverlay(overlay, st.graph, source.width, source.height, {
+      hidden: st.hidden,
+      selection: st.selection,
+      scaleSeg: scalePreview,
+    })
+  }
 }
 
 // Immutably replace the regions array (edits never mutate the stored graph in place).
@@ -141,15 +167,20 @@ function exportPoly(): void {
 }
 
 const toolbarRoot = document.querySelector<HTMLElement>('#toolbar')
-if (toolbarRoot) {
-  mountToolbar(toolbarRoot, {
-    onFile: (f) => void loadFile(f),
-    onThreshold: (lo, hi) => store.set({ lo, hi }),
-    onMode: (mode) => store.set({ mode }),
-    onExtract: runExtract,
-    onExport: exportPoly,
-  })
-}
+toolbar = toolbarRoot
+  ? mountToolbar(toolbarRoot, {
+      onFile: (f) => void loadFile(f),
+      onThreshold: (lo, hi) => store.set({ lo, hi }),
+      onMode: (mode) => store.set({ mode }),
+      onExtract: runExtract,
+      onExport: exportPoly,
+      onScaleMode: () => {
+        const next = store.get().interactMode === 'scale' ? 'select' : 'scale'
+        store.set({ interactMode: next })
+      },
+      onScaleReset: () => store.set({ scale: 1 }),
+    })
+  : null
 
 function setMarker(id: number, marker: number): void {
   setRegions((rs) => rs.map((r) => (r.id === id ? { ...r, marker } : r)))
@@ -197,11 +228,32 @@ function moveRegion(id: number, x: number, y: number): void {
 if (stack && base) {
   mountMarkerDrag(stack, {
     base,
+    enabled: () => store.get().interactMode === 'select',
     markers: pickableMarkers,
     hitRadius,
     onSelect: (id) => store.set({ selection: id }),
     onMove: moveRegion,
   })
+  mountScaleRef(stack, {
+    base,
+    enabled: () => store.get().interactMode === 'scale',
+    onPreview: (a, b) => {
+      scalePreview = a && b ? { a, b } : null
+      render()
+    },
+    onMeasure: measureScale,
+  })
+}
+
+// Prompt for the real length of the drawn segment and store the px -> unit scale.
+function measureScale(a: Pt, b: Pt): void {
+  const pxDist = Math.hypot(b.x - a.x, b.y - a.y)
+  store.set({ interactMode: 'select' })
+  if (pxDist < 1) return
+  const input = window.prompt(`Strecke = ${pxDist.toFixed(1)} px.\nReale Länge (z. B. Meter)?`)
+  if (input === null) return
+  const len = Number.parseFloat(input.replace(',', '.'))
+  if (Number.isFinite(len) && len > 0) store.set({ scale: len / pxDist })
 }
 
 function handlePasteImage(e: ClipboardEvent): void {
