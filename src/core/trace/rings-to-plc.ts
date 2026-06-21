@@ -1,4 +1,4 @@
-import { type PLCGraph, addEdge, addNode, emptyGraph } from '../plc/graph'
+import { type PLCGraph, addEdge, addNode, addRegion, emptyGraph } from '../plc/graph'
 import { type Point, interiorPoint } from '../plc/interior-point'
 
 export function ringsToPlc(rings: ReadonlyArray<ReadonlyArray<Point>>): PLCGraph {
@@ -12,7 +12,7 @@ export function ringsToPlc(rings: ReadonlyArray<ReadonlyArray<Point>>): PLCGraph
       addEdge(g, ids[i], ids[(i + 1) % ids.length])
     }
     const ip = interiorPoint(ring)
-    g.regions.push({ x: ip.x, y: ip.y, marker, attribute: 0, kind: 'region' })
+    addRegion(g, { x: ip.x, y: ip.y, marker, attribute: 0, kind: 'region' })
   }
   return g
 }

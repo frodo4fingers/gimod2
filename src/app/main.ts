@@ -23,6 +23,9 @@ interface AppState {
   hi: number
   mode: Mode
   graph: PLCGraph
+  selection: number | null // selected region id, or null
+  hidden: Set<number> // region ids hidden from the overlay (UI-only, not in the graph)
+  scale: number // px -> export unit (e.g. metres); 1 until a scale reference is set
 }
 
 const engine = new AlgorithmicEngine()
@@ -32,6 +35,9 @@ const store = createStore<AppState>({
   hi: 90,
   mode: 'trennlinien',
   graph: emptyGraph(),
+  selection: null,
+  hidden: new Set(),
+  scale: 1,
 })
 const base = document.querySelector<HTMLCanvasElement>('#base')
 const overlay = document.querySelector<HTMLCanvasElement>('#overlay')
@@ -89,8 +95,8 @@ function runExtract(): void {
 }
 
 function exportPoly(): void {
-  const { source, graph } = store.get()
-  const text = writePoly(graph, { height: source?.height ?? 0, flipY: true })
+  const { source, graph, scale } = store.get()
+  const text = writePoly(graph, { height: source?.height ?? 0, flipY: true, scale })
   const url = URL.createObjectURL(new Blob([text], { type: 'text/plain' }))
   const a = document.createElement('a')
   a.href = url

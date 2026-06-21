@@ -12,6 +12,7 @@ export interface PLCEdge {
   marker?: number
 }
 export interface PLCRegion {
+  id: number // stable internal handle for UI editing; not written to .poly
   x: number
   y: number
   marker: number
@@ -42,6 +43,14 @@ export function addNode(g: PLCGraph, x: number, y: number): number {
 export function addEdge(g: PLCGraph, n1: number, n2: number, marker?: number): number {
   const id = g.edges.length
   g.edges.push({ id, n1, n2, marker })
+  return id
+}
+
+// Append a region, assigning a stable id (its position at insert time). The id is the
+// UI's handle for selection/hide/delete/reclassify and is never written to .poly.
+export function addRegion(g: PLCGraph, r: Omit<PLCRegion, 'id'>): number {
+  const id = g.regions.length
+  g.regions.push({ ...r, id })
   return id
 }
 

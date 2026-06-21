@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addEdge, addNode, emptyGraph } from '../../../src/core/plc/graph'
+import { addEdge, addNode, addRegion, emptyGraph } from '../../../src/core/plc/graph'
 import { writePoly } from '../../../src/core/poly/write'
 
 describe('writePoly', () => {
@@ -13,7 +13,7 @@ describe('writePoly', () => {
     addEdge(g, 1, 2)
     addEdge(g, 2, 3)
     addEdge(g, 3, 0)
-    g.regions.push({ x: 2, y: 2, marker: 2, attribute: 0, kind: 'region' })
+    addRegion(g, { x: 2, y: 2, marker: 2, attribute: 0, kind: 'region' })
 
     const out = writePoly(g, { height: 10, scale: 1, flipY: true })
     expect(out).toBe(
@@ -38,9 +38,9 @@ describe('writePoly', () => {
 
   it('drops background regions and routes hole-kind regions into the holes section', () => {
     const g = emptyGraph()
-    g.regions.push({ x: 1, y: 1, marker: 1, attribute: 0, kind: 'region' })
-    g.regions.push({ x: 2, y: 2, marker: 0, attribute: 0, kind: 'background' })
-    g.regions.push({ x: 3, y: 3, marker: 0, attribute: 0, kind: 'hole' })
+    addRegion(g, { x: 1, y: 1, marker: 1, attribute: 0, kind: 'region' })
+    addRegion(g, { x: 2, y: 2, marker: 0, attribute: 0, kind: 'background' })
+    addRegion(g, { x: 3, y: 3, marker: 0, attribute: 0, kind: 'hole' })
     const out = writePoly(g, { height: 10, flipY: false })
     const lines = out.trimEnd().split('\n')
     expect(lines).toEqual(['0 2 0 0', '0 0', '1', '0 3 3', '1', '0 1 1 1 0'])

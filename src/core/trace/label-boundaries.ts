@@ -1,4 +1,4 @@
-import { type PLCGraph, addEdge, addNode, emptyGraph } from '../plc/graph'
+import { type PLCGraph, addEdge, addNode, addRegion, emptyGraph } from '../plc/graph'
 import type { Point } from '../plc/interior-point'
 import { rdp } from '../skeleton/rdp'
 
@@ -129,7 +129,7 @@ export function traceLabelBoundaries(q: LabelMap, tolerance: number): PLCGraph {
   let marker = 0
   for (const m of labelComponentMarkers(q)) {
     marker++
-    g.regions.push({ x: m.x, y: m.y, marker, attribute: 0, kind: 'region' })
+    addRegion(g, { x: m.x, y: m.y, marker, attribute: 0, kind: 'region' })
   }
   return g
 }

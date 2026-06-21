@@ -1,8 +1,10 @@
 // Magnifier loupe: hover the canvas stack to see the base image, mask and seam
 // overlay composited and zoomed at native resolution, so fine divergences between
 // the detected seams and the actual colour boundaries are visible. Wheel adjusts
-// the zoom factor. The stack is shown with object-fit: contain, so the cursor is
-// mapped back through the letterbox to image pixels before sampling.
+// the zoom factor. The cursor is mapped back through the object-fit: contain
+// letterbox to image pixels (shared canvas-coords helper) before sampling.
+
+import { clientToImage } from '../interact/canvas-coords'
 
 interface LoupeEls {
   stack: HTMLElement
@@ -23,29 +25,14 @@ export function mountLoupe({ stack, base, overlay, loupe }: LoupeEls): void {
   let zoom = 8
   let lastEvent: MouseEvent | null = null
 
-  // The drawn image rect inside an object-fit: contain element, plus the px-per-
-  // image-pixel scale. Returns null when no image has been loaded yet.
-  function contain(): { x: number; y: number; scale: number; rect: DOMRect } | null {
-    if (base.width === 0 || base.height === 0) return null
-    const rect = base.getBoundingClientRect()
-    const scale = Math.min(rect.width / base.width, rect.height / base.height)
-    const x = rect.left + (rect.width - base.width * scale) / 2
-    const y = rect.top + (rect.height - base.height * scale) / 2
-    return { x, y, scale, rect }
-  }
-
   function draw(e: MouseEvent): void {
-    const c = contain()
-    if (!c) {
+    const p = clientToImage(base, e.clientX, e.clientY)
+    if (!p) {
       loupe.classList.remove('visible')
       return
     }
-    const ix = (e.clientX - c.x) / c.scale
-    const iy = (e.clientY - c.y) / c.scale
-    if (ix < 0 || iy < 0 || ix >= base.width || iy >= base.height) {
-      loupe.classList.remove('visible')
-      return
-    }
+    const ix = p.x
+    const iy = p.y
     const span = SIZE / zoom // image px sampled across the loupe
     const sx = ix - span / 2
     const sy = iy - span / 2

@@ -1,5 +1,5 @@
 import type { BinaryImage } from '../image/threshold'
-import { type PLCGraph, addEdge, addNode, emptyGraph } from '../plc/graph'
+import { type PLCGraph, addEdge, addNode, addRegion, emptyGraph } from '../plc/graph'
 import type { Point } from '../plc/interior-point'
 import { type Segment, facesToMarkers } from './faces'
 import { buildSkeletonGraph } from './graph'
@@ -74,7 +74,7 @@ export function extractTrennlinien(image: BinaryImage, tolerance: number): PLCGr
   let marker = 0
   for (const m of facesToMarkers(segments, width, height)) {
     marker++
-    g.regions.push({ x: m.x, y: m.y, marker, attribute: 0, kind: 'region' })
+    addRegion(g, { x: m.x, y: m.y, marker, attribute: 0, kind: 'region' })
   }
   return g
 }
