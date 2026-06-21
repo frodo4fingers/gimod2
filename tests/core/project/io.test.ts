@@ -8,7 +8,7 @@ function sampleProject(): ProjectData {
   addNode(graph, 4, 0)
   addEdge(graph, 0, 1)
   addRegion(graph, { x: 2, y: 1, marker: 1, attribute: 0, kind: 'region' })
-  return { version: 1, mode: 'trennlinien', lo: 0, hi: 90, scale: 0.5, image: null, graph }
+  return { version: 1, mode: 'separator', lo: 0, hi: 90, scale: 0.5, image: null, graph }
 }
 
 describe('project io', () => {
@@ -43,7 +43,7 @@ describe('project io', () => {
   })
 
   it('rejects a missing graph', () => {
-    const bad = { version: 1, mode: 'trennlinien', lo: 0, hi: 0, scale: 1, image: null }
+    const bad = { version: 1, mode: 'separator', lo: 0, hi: 0, scale: 1, image: null }
     expect(() => parseProject(JSON.stringify(bad))).toThrow(/graph/)
   })
 })

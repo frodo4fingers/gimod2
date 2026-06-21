@@ -28,21 +28,21 @@ export function parseProject(text: string): ProjectData {
   try {
     raw = JSON.parse(text)
   } catch {
-    throw new Error('Projekt ist kein gültiges JSON')
+    throw new Error('Project is not valid JSON')
   }
-  if (typeof raw !== 'object' || raw === null) throw new Error('Projekt ist leer oder ungültig')
+  if (typeof raw !== 'object' || raw === null) throw new Error('Project is empty or invalid')
   const o = raw as Record<string, unknown>
-  if (o.version !== 1) throw new Error(`Unbekannte Projektversion: ${String(o.version)}`)
-  if (o.mode !== 'trennlinien' && o.mode !== 'material') {
-    throw new Error(`Unbekannter Modus: ${String(o.mode)}`)
+  if (o.version !== 1) throw new Error(`Unknown project version: ${String(o.version)}`)
+  if (o.mode !== 'separator' && o.mode !== 'material') {
+    throw new Error(`Unknown mode: ${String(o.mode)}`)
   }
   if (typeof o.lo !== 'number' || typeof o.hi !== 'number' || typeof o.scale !== 'number') {
-    throw new Error('Projekt: lo/hi/scale müssen Zahlen sein')
+    throw new Error('Project: lo/hi/scale must be numbers')
   }
   if (o.image !== null && typeof o.image !== 'string') {
-    throw new Error('Projekt: image muss ein Data-URL-String oder null sein')
+    throw new Error('Project: image must be a data URL string or null')
   }
-  if (!isGraph(o.graph)) throw new Error('Projekt: graph fehlt oder ist ungültig')
+  if (!isGraph(o.graph)) throw new Error('Project: graph is missing or invalid')
   return {
     version: 1,
     mode: o.mode,

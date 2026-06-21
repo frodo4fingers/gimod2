@@ -1,12 +1,12 @@
 import type { BinaryImage } from '../image/threshold'
 import type { PLCGraph } from '../plc/graph'
 
-export type Mode = 'material' | 'trennlinien'
+export type Mode = 'material' | 'separator'
 
 export interface ExtractParams {
   mode: Mode
   tolerance: number
-  // Colour label map for trennlinien: when present, region boundaries are traced
+  // Colour label map for separator-line mode: when present, region boundaries are traced
   // directly off the crack lattice instead of the seam-mask/skeleton fallback.
   labels?: { labels: Int32Array; width: number; height: number }
 }

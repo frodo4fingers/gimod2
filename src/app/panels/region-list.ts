@@ -39,8 +39,7 @@ export function mountRegionList(
 
   function update(rows: RegionRow[]): void {
     const regions = rows.filter((r) => r.kind === 'region').length
-    header.textContent =
-      rows.length === 0 ? 'Keine Regionen' : `Regionen: ${regions}/${rows.length}`
+    header.textContent = rows.length === 0 ? 'No regions' : `Regions: ${regions}/${rows.length}`
 
     list.replaceChildren(
       ...rows.map((r) => {
@@ -63,7 +62,7 @@ export function mountRegionList(
         marker.className = 'marker'
         marker.min = '0'
         marker.value = String(r.marker)
-        marker.title = 'Marker (Triangle-Materialnummer)'
+        marker.title = 'Marker (Triangle material number)'
         marker.addEventListener('change', () => {
           const v = Number.parseInt(marker.value, 10)
           if (Number.isFinite(v)) cb.onMarker(r.id, v)
@@ -75,7 +74,7 @@ export function mountRegionList(
 
         const kind = document.createElement('select')
         kind.className = 'kind'
-        kind.title = 'Klassifizierung'
+        kind.title = 'Classification'
         for (const k of KINDS) {
           const opt = document.createElement('option')
           opt.value = k
@@ -89,14 +88,14 @@ export function mountRegionList(
         hide.type = 'button'
         hide.className = 'hide'
         hide.textContent = r.hidden ? '🙈' : '👁'
-        hide.title = r.hidden ? 'Einblenden' : 'Ausblenden'
+        hide.title = r.hidden ? 'Show' : 'Hide'
         hide.addEventListener('click', () => cb.onToggleHide(r.id))
 
         const del = document.createElement('button')
         del.type = 'button'
         del.className = 'del'
         del.textContent = '✕'
-        del.title = 'Region löschen'
+        del.title = 'Delete region'
         del.addEventListener('click', () => cb.onDelete(r.id))
 
         row.append(swatch, marker, coords, kind, hide, del)

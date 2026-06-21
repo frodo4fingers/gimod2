@@ -10,7 +10,7 @@ import { skeletonize } from './zhang-suen'
 // Geological separator-line pipeline (SPEC §3): skeleton → graph → simplify → snap
 // → frame → flood faces. Regions are the layers between the lines and share edges,
 // because each separator segment is emitted exactly once over the global node set.
-export function extractTrennlinien(image: BinaryImage, tolerance: number): PLCGraph {
+export function extractSeparatorLines(image: BinaryImage, tolerance: number): PLCGraph {
   const { width, height } = image
   const skel = skeletonize(image)
   const { polylines } = buildSkeletonGraph(skel)

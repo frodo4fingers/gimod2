@@ -40,7 +40,7 @@ const store = createStore<AppState>({
   source: null,
   lo: 0,
   hi: 90,
-  mode: 'trennlinien',
+  mode: 'separator',
   graph: emptyGraph(),
   selection: null,
   hidden: new Set(),
@@ -74,7 +74,7 @@ function colorLabels(source: RasterImage) {
 function currentMask(): BinaryImage | null {
   const { source, lo, hi, mode } = store.get()
   if (!source) return null
-  if (mode === 'trennlinien') return colorSeams(colorLabels(source))
+  if (mode === 'separator') return colorSeams(colorLabels(source))
   const gray = toGrayscale(source)
   return binarize(gray, source.width, source.height, lo, hi)
 }
@@ -146,21 +146,21 @@ async function loadFile(file: File): Promise<void> {
     const source = downscale({ data: raw.data, width: raw.width, height: raw.height }, 1200)
     store.set({ source, graph: emptyGraph(), selection: null, hidden: new Set() })
   } catch {
-    window.alert('Bild konnte nicht geladen werden — bitte eine gültige Bilddatei wählen.')
+    window.alert('Could not load image — please choose a valid image file.')
   }
 }
 
 function runExtract(): void {
   if (!store.get().source) {
-    window.alert('Erst ein Bild laden.')
+    window.alert('Load an image first.')
     return
   }
   const bin = currentMask()
   if (!bin) return
   const { source, mode } = store.get()
-  // For trennlinien, trace regions off the colour label map directly (crack-lattice
-  // boundaries don't shatter thin layers the way the seam-mask/skeleton path does).
-  const labels = source && mode === 'trennlinien' ? colorLabels(source) : undefined
+  // For separator-line mode, trace regions off the colour label map directly (crack-
+  // lattice boundaries don't shatter thin layers the way the seam-mask/skeleton path does).
+  const labels = source && mode === 'separator' ? colorLabels(source) : undefined
   store.set({ graph: engine.extract(bin, { mode, tolerance: 3, labels }) })
 }
 
@@ -176,7 +176,7 @@ function downloadText(text: string, name: string, type: string): void {
 function exportPoly(): void {
   const { source, graph, scale } = store.get()
   if (graph.regions.every((r) => r.kind !== 'region')) {
-    window.alert('Keine Regionen zum Export. Erst „Erkennen“ ausführen oder Regionen behalten.')
+    window.alert('No regions to export. Run Detect first, or keep some regions.')
     return
   }
   const text = writePoly(graph, { height: source?.height ?? 0, flipY: true, scale })
@@ -216,7 +216,7 @@ function saveProject(): void {
     image: source ? sourceToDataURL(source) : null,
     graph,
   }
-  downloadText(serializeProject(data), 'projekt.gimod.json', 'application/json')
+  downloadText(serializeProject(data), 'project.gimod.json', 'application/json')
 }
 
 async function loadProject(file: File): Promise<void> {
@@ -224,7 +224,7 @@ async function loadProject(file: File): Promise<void> {
   try {
     data = parseProject(await file.text())
   } catch (err) {
-    window.alert(`Projekt konnte nicht geladen werden: ${(err as Error).message}`)
+    window.alert(`Could not load project: ${(err as Error).message}`)
     return
   }
   const source = data.image ? await dataURLToSource(data.image) : null
@@ -327,7 +327,7 @@ function measureScale(a: Pt, b: Pt): void {
   const pxDist = Math.hypot(b.x - a.x, b.y - a.y)
   store.set({ interactMode: 'select' })
   if (pxDist < 1) return
-  const input = window.prompt(`Strecke = ${pxDist.toFixed(1)} px.\nReale Länge (z. B. Meter)?`)
+  const input = window.prompt(`Segment = ${pxDist.toFixed(1)} px.\nReal length (e.g. metres)?`)
   if (input === null) return
   const len = Number.parseFloat(input.replace(',', '.'))
   if (Number.isFinite(len) && len > 0) store.set({ scale: len / pxDist })

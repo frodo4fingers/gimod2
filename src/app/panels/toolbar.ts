@@ -20,18 +20,18 @@ export function mountToolbar(root: HTMLElement, cb: ToolbarCallbacks): ToolbarHa
   root.innerHTML = `
     <input id="file" type="file" accept="image/*" />
     <select id="mode">
-      <option value="trennlinien">Trennlinien (geologisch)</option>
-      <option value="material" disabled>Material (parkt)</option>
+      <option value="separator">Separator lines (geological)</option>
+      <option value="material" disabled>Material (parked)</option>
     </select>
-    <label>Schwelle unten <input id="lo" type="range" min="0" max="255" value="0" /></label>
-    <label>Schwelle oben <input id="hi" type="range" min="0" max="255" value="90" /></label>
-    <button id="extract" type="button">Erkennen</button>
-    <button id="scale" type="button">Maßstab setzen</button>
-    <span id="scale-readout">1 px = 1 Einheit</span>
+    <label>Threshold low <input id="lo" type="range" min="0" max="255" value="0" /></label>
+    <label>Threshold high <input id="hi" type="range" min="0" max="255" value="90" /></label>
+    <button id="extract" type="button">Detect</button>
+    <button id="scale" type="button">Set scale</button>
+    <span id="scale-readout">1 px = 1 unit</span>
     <button id="scale-reset" type="button">↺</button>
     <button id="export" type="button">Export .poly</button>
-    <button id="save" type="button">Projekt speichern</button>
-    <label class="load-project">Projekt laden<input id="loadproj" type="file" accept=".json,application/json" hidden /></label>
+    <button id="save" type="button">Save project</button>
+    <label class="load-project">Load project<input id="loadproj" type="file" accept=".json,application/json" hidden /></label>
   `
   const lo = root.querySelector<HTMLInputElement>('#lo')
   const hi = root.querySelector<HTMLInputElement>('#hi')
@@ -81,8 +81,8 @@ export function mountToolbar(root: HTMLElement, cb: ToolbarCallbacks): ToolbarHa
   return {
     setScale(scale, active) {
       scaleBtn.classList.toggle('active', active)
-      scaleBtn.textContent = active ? 'Strecke ziehen…' : 'Maßstab setzen'
-      const unit = scale === 1 ? '1 px = 1 Einheit' : `1 px = ${scale.toPrecision(4)} Einheiten`
+      scaleBtn.textContent = active ? 'Drag a segment…' : 'Set scale'
+      const unit = scale === 1 ? '1 px = 1 unit' : `1 px = ${scale.toPrecision(4)} units`
       scaleReadout.textContent = unit
     },
   }

@@ -9,3 +9,4 @@ graphify-out/
 test.log
 
 gimod.poly
+*.poly
