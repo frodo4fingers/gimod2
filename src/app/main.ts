@@ -136,17 +136,25 @@ function setRegions(map: (regions: PLCGraph['regions']) => PLCGraph['regions']):
 }
 
 async function loadFile(file: File): Promise<void> {
-  const bitmap = await createImageBitmap(file)
-  const off = new OffscreenCanvas(bitmap.width, bitmap.height)
-  const ctx = off.getContext('2d')
-  if (!ctx) return
-  ctx.drawImage(bitmap, 0, 0)
-  const raw = ctx.getImageData(0, 0, bitmap.width, bitmap.height)
-  const source = downscale({ data: raw.data, width: raw.width, height: raw.height }, 1200)
-  store.set({ source, graph: emptyGraph(), selection: null, hidden: new Set() })
+  try {
+    const bitmap = await createImageBitmap(file)
+    const off = new OffscreenCanvas(bitmap.width, bitmap.height)
+    const ctx = off.getContext('2d')
+    if (!ctx) return
+    ctx.drawImage(bitmap, 0, 0)
+    const raw = ctx.getImageData(0, 0, bitmap.width, bitmap.height)
+    const source = downscale({ data: raw.data, width: raw.width, height: raw.height }, 1200)
+    store.set({ source, graph: emptyGraph(), selection: null, hidden: new Set() })
+  } catch {
+    window.alert('Bild konnte nicht geladen werden — bitte eine gültige Bilddatei wählen.')
+  }
 }
 
 function runExtract(): void {
+  if (!store.get().source) {
+    window.alert('Erst ein Bild laden.')
+    return
+  }
   const bin = currentMask()
   if (!bin) return
   const { source, mode } = store.get()
@@ -167,6 +175,10 @@ function downloadText(text: string, name: string, type: string): void {
 
 function exportPoly(): void {
   const { source, graph, scale } = store.get()
+  if (graph.regions.every((r) => r.kind !== 'region')) {
+    window.alert('Keine Regionen zum Export. Erst „Erkennen“ ausführen oder Regionen behalten.')
+    return
+  }
   const text = writePoly(graph, { height: source?.height ?? 0, flipY: true, scale })
   downloadText(text, 'gimod.poly', 'text/plain')
 }

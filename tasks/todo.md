@@ -10,7 +10,16 @@ are historical.
 
 ---
 
-# Milestone 4 — UI & Editing (DRAFT — review before building)
+# Milestone 4 — UI & Editing
+
+**Progress (branch `milestone-4-ui`):** Phases 0,1,2,3,5,6 built & green (63 tests).
+Phase 4 (manual node/edge editing) is the only one left — deferred as the riskiest,
+untested DOM work; build it last, on explicit go-ahead, after a browser pass over the
+rest. **Deferred within Phase 6:** strict "marker inside exactly one face" export
+validation — the crack-lattice tracer emits edges, not faces, so that needs a planar-face
+reconstructor; only the cheap guards (zero-region export, no-image extract, bad-image
+load) shipped. Commits: ba68566 (P0), 2bbb8a7 (P1), 07b090b (P2), abd51bd+92e0b3d (P3),
+143eaf2 (P5), Phase 6 next.
 
 ## Goal
 Turn the one-shot extractor into an editor: list/inspect/reclassify/delete regions, drag
