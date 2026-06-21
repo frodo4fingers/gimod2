@@ -72,6 +72,11 @@ button {
   opacity: 0.8;
   white-space: nowrap;
 }
+.load-project {
+  cursor: pointer;
+  text-decoration: underline;
+  font-size: 0.85rem;
+}
 .region-list-header {
   font-weight: 600;
   font-size: 0.85rem;

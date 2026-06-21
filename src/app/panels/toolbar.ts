@@ -8,6 +8,8 @@ export interface ToolbarCallbacks {
   onExport(): void
   onScaleMode(): void // toggle the scale-reference gesture
   onScaleReset(): void // reset scale back to 1 px = 1 unit
+  onSave(): void // download the project json
+  onLoadProject(file: File): void // open a saved project
 }
 
 export interface ToolbarHandle {
@@ -28,6 +30,8 @@ export function mountToolbar(root: HTMLElement, cb: ToolbarCallbacks): ToolbarHa
     <span id="scale-readout">1 px = 1 Einheit</span>
     <button id="scale-reset" type="button">↺</button>
     <button id="export" type="button">Export .poly</button>
+    <button id="save" type="button">Projekt speichern</button>
+    <label class="load-project">Projekt laden<input id="loadproj" type="file" accept=".json,application/json" hidden /></label>
   `
   const lo = root.querySelector<HTMLInputElement>('#lo')
   const hi = root.querySelector<HTMLInputElement>('#hi')
@@ -38,8 +42,12 @@ export function mountToolbar(root: HTMLElement, cb: ToolbarCallbacks): ToolbarHa
   const scaleBtn = root.querySelector<HTMLButtonElement>('#scale')
   const scaleReset = root.querySelector<HTMLButtonElement>('#scale-reset')
   const scaleReadout = root.querySelector<HTMLSpanElement>('#scale-readout')
+  const saveBtn = root.querySelector<HTMLButtonElement>('#save')
+  const loadProj = root.querySelector<HTMLInputElement>('#loadproj')
   if (!lo || !hi || !file || !mode || !extractBtn || !exportBtn) return { setScale: () => {} }
-  if (!scaleBtn || !scaleReset || !scaleReadout) return { setScale: () => {} }
+  if (!scaleBtn || !scaleReset || !scaleReadout || !saveBtn || !loadProj) {
+    return { setScale: () => {} }
+  }
 
   const syncControls = (): void => {
     const isMaterial = mode.value === 'material'
@@ -63,6 +71,12 @@ export function mountToolbar(root: HTMLElement, cb: ToolbarCallbacks): ToolbarHa
   exportBtn.addEventListener('click', () => cb.onExport())
   scaleBtn.addEventListener('click', () => cb.onScaleMode())
   scaleReset.addEventListener('click', () => cb.onScaleReset())
+  saveBtn.addEventListener('click', () => cb.onSave())
+  loadProj.addEventListener('change', (e) => {
+    const f = (e.target as HTMLInputElement).files?.[0]
+    if (f) cb.onLoadProject(f)
+    loadProj.value = '' // allow re-loading the same file
+  })
 
   return {
     setScale(scale, active) {

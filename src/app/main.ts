@@ -11,6 +11,7 @@ import {
 import { type BinaryImage, binarize } from '../core/image/threshold'
 import { type PLCGraph, type RegionKind, emptyGraph } from '../core/plc/graph'
 import { writePoly } from '../core/poly/write'
+import { type ProjectData, parseProject, serializeProject } from '../core/project/io'
 import { type DragMarker, mountMarkerDrag } from './interact/marker-drag'
 import { type Pt, mountScaleRef } from './interact/scale-ref'
 import { mountLoupe } from './panels/loupe'
@@ -155,15 +156,77 @@ function runExtract(): void {
   store.set({ graph: engine.extract(bin, { mode, tolerance: 3, labels }) })
 }
 
+function downloadText(text: string, name: string, type: string): void {
+  const url = URL.createObjectURL(new Blob([text], { type }))
+  const a = document.createElement('a')
+  a.href = url
+  a.download = name
+  a.click()
+  URL.revokeObjectURL(url)
+}
+
 function exportPoly(): void {
   const { source, graph, scale } = store.get()
   const text = writePoly(graph, { height: source?.height ?? 0, flipY: true, scale })
-  const url = URL.createObjectURL(new Blob([text], { type: 'text/plain' }))
-  const a = document.createElement('a')
-  a.href = url
-  a.download = 'gimod.poly'
-  a.click()
-  URL.revokeObjectURL(url)
+  downloadText(text, 'gimod.poly', 'text/plain')
+}
+
+// Encode the (already downscaled) source to a PNG data URL for embedding in a project.
+function sourceToDataURL(source: RasterImage): string {
+  const c = document.createElement('canvas')
+  c.width = source.width
+  c.height = source.height
+  const ctx = c.getContext('2d')
+  if (!ctx) return ''
+  const pixels = new Uint8ClampedArray(source.data)
+  ctx.putImageData(new ImageData(pixels, source.width, source.height), 0, 0)
+  return c.toDataURL('image/png')
+}
+
+async function dataURLToSource(url: string): Promise<RasterImage | null> {
+  const bitmap = await createImageBitmap(await (await fetch(url)).blob())
+  const off = new OffscreenCanvas(bitmap.width, bitmap.height)
+  const ctx = off.getContext('2d')
+  if (!ctx) return null
+  ctx.drawImage(bitmap, 0, 0)
+  const raw = ctx.getImageData(0, 0, bitmap.width, bitmap.height)
+  return { data: raw.data, width: raw.width, height: raw.height }
+}
+
+function saveProject(): void {
+  const { source, graph, scale, mode, lo, hi } = store.get()
+  const data: ProjectData = {
+    version: 1,
+    mode,
+    lo,
+    hi,
+    scale,
+    image: source ? sourceToDataURL(source) : null,
+    graph,
+  }
+  downloadText(serializeProject(data), 'projekt.gimod.json', 'application/json')
+}
+
+async function loadProject(file: File): Promise<void> {
+  let data: ProjectData
+  try {
+    data = parseProject(await file.text())
+  } catch (err) {
+    window.alert(`Projekt konnte nicht geladen werden: ${(err as Error).message}`)
+    return
+  }
+  const source = data.image ? await dataURLToSource(data.image) : null
+  store.set({
+    source,
+    graph: data.graph,
+    scale: data.scale,
+    mode: data.mode,
+    lo: data.lo,
+    hi: data.hi,
+    selection: null,
+    hidden: new Set(),
+    interactMode: 'select',
+  })
 }
 
 const toolbarRoot = document.querySelector<HTMLElement>('#toolbar')
@@ -179,6 +242,8 @@ toolbar = toolbarRoot
         store.set({ interactMode: next })
       },
       onScaleReset: () => store.set({ scale: 1 }),
+      onSave: saveProject,
+      onLoadProject: (f) => void loadProject(f),
     })
   : null
 
