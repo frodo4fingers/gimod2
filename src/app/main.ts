@@ -1,7 +1,13 @@
 import { AlgorithmicEngine } from '../core/engine/algorithmic'
 import type { Mode } from '../core/engine/types'
 import { type RasterImage, downscale, toGrayscale } from '../core/image/raster'
-import { colorSeams, denoiseLabels, quantizeColors } from '../core/image/segment'
+import {
+  colorSeams,
+  denoiseLabels,
+  dissolveEnclosedIslands,
+  fillDarkPixels,
+  quantizeColors,
+} from '../core/image/segment'
 import { type BinaryImage, binarize } from '../core/image/threshold'
 import { type PLCGraph, emptyGraph } from '../core/plc/graph'
 import { writePoly } from '../core/poly/write'
@@ -33,10 +39,22 @@ const stack = document.querySelector<HTMLElement>('#canvas-stack')
 const loupe = document.querySelector<HTMLCanvasElement>('#loupe')
 if (stack && base && overlay && loupe) mountLoupe({ stack, base, overlay, loupe })
 
+// Near-black threshold for separator/fault/text marks on a geological map. Pixels darker
+// than this on every channel are pulled out of the fill palette and reabsorbed into the
+// nearest layer, so a black line between two fills becomes one centreline boundary.
+const DARK_CUTOFF = 80
+
+// Quantise → drop dark marks → reabsorb them into the nearest fill → denoise speckle.
+// The one source of truth for both the live preview and the traced PLC.
+function colorLabels(source: RasterImage) {
+  const quant = fillDarkPixels(quantizeColors(source, 0.005, 30, DARK_CUTOFF))
+  return dissolveEnclosedIslands(denoiseLabels(quant))
+}
+
 function currentMask(): BinaryImage | null {
   const { source, lo, hi, mode } = store.get()
   if (!source) return null
-  if (mode === 'trennlinien') return colorSeams(denoiseLabels(quantizeColors(source)))
+  if (mode === 'trennlinien') return colorSeams(colorLabels(source))
   const gray = toGrayscale(source)
   return binarize(gray, source.width, source.height, lo, hi)
 }
@@ -66,8 +84,7 @@ function runExtract(): void {
   const { source, mode } = store.get()
   // For trennlinien, trace regions off the colour label map directly (crack-lattice
   // boundaries don't shatter thin layers the way the seam-mask/skeleton path does).
-  const labels =
-    source && mode === 'trennlinien' ? denoiseLabels(quantizeColors(source)) : undefined
+  const labels = source && mode === 'trennlinien' ? colorLabels(source) : undefined
   store.set({ graph: engine.extract(bin, { mode, tolerance: 3, labels }) })
 }
 
