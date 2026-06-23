@@ -1,5 +1,7 @@
 # GIMod 2.0
 
+[![CI](https://github.com/frodo4fingers/gimod/actions/workflows/ci.yml/badge.svg)](https://github.com/frodo4fingers/gimod/actions/workflows/ci.yml)
+
 **Turn a coloured geological map image into a Triangle `.poly` (PLC) geometry file — in the browser.**
 
 GIMod 2.0 is a web rebuild of the original [GIMod](https://github.com/frodo4fingers/gimod).
