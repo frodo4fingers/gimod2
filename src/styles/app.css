@@ -110,8 +110,8 @@ body {
   width: 6rem;
   accent-color: var(--accent);
 }
-.tb-range:has(input:disabled) {
-  opacity: 0.45;
+.tb-range[hidden] {
+  display: none;
 }
 
 /* shared instrument control style */

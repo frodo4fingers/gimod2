@@ -82,10 +82,14 @@ export function mountToolbar(root: HTMLElement, cb: ToolbarCallbacks): ToolbarHa
   if (!scaleBtn || !scaleReset || !scaleReadout || !saveBtn || !loadProj || !nodeBtn) return noop
   if (!loupeBtn || !facesBtn || !helpBtn) return noop
 
+  // The Low/High intensity thresholds only apply to Material mode; hide them entirely in
+  // Separator mode (colour-based) so the toolbar isn't cluttered with dead controls.
   const syncControls = (): void => {
     const isMaterial = mode.value === 'material'
     lo.disabled = !isMaterial
     hi.disabled = !isMaterial
+    lo.closest('.tb-range')?.toggleAttribute('hidden', !isMaterial)
+    hi.closest('.tb-range')?.toggleAttribute('hidden', !isMaterial)
   }
   syncControls()
 
