@@ -1,6 +1,6 @@
 # GIMod 2.0
 
-[![CI](https://github.com/frodo4fingers/gimod/actions/workflows/ci.yml/badge.svg)](https://github.com/frodo4fingers/gimod/actions/workflows/ci.yml)
+[![CI](https://github.com/frodo4fingers/gimod2/actions/workflows/ci.yml/badge.svg)](https://github.com/frodo4fingers/gimod2/actions/workflows/ci.yml)
 
 **Turn a coloured geological map image into a Triangle `.poly` (PLC) geometry file — in the browser.**
 
@@ -9,7 +9,7 @@ Drop in a filled-colour cross-section, let it trace the region boundaries, refin
 by hand, set a real-world scale, and export a [Triangle](https://www.cs.cmu.edu/~quake/triangle.html)
 `.poly` Planar Linear Complex ready for meshing (e.g. with [pyGIMLi](https://www.pygimli.org/)).
 
-Everything runs client-side — no upload, no server, no install. **[Live app →](https://frodo4fingers.github.io/gimod/)**
+Everything runs client-side — no upload, no server, no install. **[Live app →](https://frodo4fingers.github.io/gimod2/)**
 
 ---
 
@@ -89,7 +89,7 @@ Requires Node 18+.
 
 ```bash
 npm install
-npm run dev        # http://localhost:5173/gimod/
+npm run dev        # http://localhost:5173/gimod2/
 ```
 
 | Script | Purpose |
