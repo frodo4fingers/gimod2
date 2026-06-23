@@ -10,6 +10,7 @@ import {
 } from '../core/image/segment'
 import { type BinaryImage, binarize } from '../core/image/threshold'
 import { connectNodes, deleteNode, moveNode, splitEdge } from '../core/plc/edit'
+import { type FaceResult, reconstructFaces } from '../core/plc/faces'
 import { type PLCGraph, type RegionKind, emptyGraph } from '../core/plc/graph'
 import { writePoly } from '../core/poly/write'
 import { type ProjectData, parseProject, serializeProject } from '../core/project/io'
@@ -21,6 +22,7 @@ import { mountLoupe } from './panels/loupe'
 import { type RegionRow, mountRegionList } from './panels/region-list'
 import { mountToolbar } from './panels/toolbar'
 import { drawBinaryPreview } from './render/base-layer'
+import { drawFacesView } from './render/faces-view'
 import { drawOverlay } from './render/overlay'
 import { createStore } from './store'
 
@@ -37,6 +39,7 @@ interface AppState {
   scale: number // px -> export unit (e.g. metres); 1 until a scale reference is set
   interactMode: InteractMode // which canvas gesture is active
   loupeOn: boolean // magnifier loupe visibility (off by default)
+  facesView: boolean // live polygon (face) view below the image (off by default)
 }
 
 type InteractMode = 'select' | 'scale' | 'node'
@@ -55,11 +58,14 @@ const store = createStore<AppState>({
   scale: 1,
   interactMode: 'select',
   loupeOn: false,
+  facesView: false,
 })
 const base = document.querySelector<HTMLCanvasElement>('#base')
 const overlay = document.querySelector<HTMLCanvasElement>('#overlay')
 const stack = document.querySelector<HTMLElement>('#canvas-stack')
 const loupe = document.querySelector<HTMLCanvasElement>('#loupe')
+const facesPane = document.querySelector<HTMLElement>('#faces-pane')
+const facesCanvas = document.querySelector<HTMLCanvasElement>('#faces')
 if (stack && base && overlay && loupe) {
   mountLoupe({ stack, base, overlay, loupe, enabled: () => store.get().loupeOn })
 }
@@ -121,12 +127,38 @@ function buildRows(): RegionRow[] {
 // marker drags change only the graph and redraw the cheap overlay, leaving the base alone.
 let baseSource: RasterImage | null = null
 let baseKey = ''
+
+// Reconstructed faces are cached on the graph reference: edits create a new graph object
+// (immutable store), so a changed reference is exactly when the polygons must be re-traced.
+let facesGraph: PLCGraph | null = null
+let facesData: FaceResult = { faces: [], issues: [] }
+let facesColors = new Map<number, string>()
+function renderFaces(st: AppState): void {
+  if (!facesPane) return
+  facesPane.hidden = !st.facesView
+  const { source, graph } = st
+  if (!st.facesView || !source || !facesCanvas) return
+  if (graph !== facesGraph) {
+    facesData = reconstructFaces(graph)
+    facesColors = new Map<number, string>()
+    for (const r of graph.regions) facesColors.set(r.id, colorAt(source, r.x, r.y))
+    facesGraph = graph
+  }
+  drawFacesView(facesCanvas, facesData.faces, graph.regions, source.width, source.height, {
+    colors: facesColors,
+    issues: new Set(facesData.issues.map((i) => i.regionId)),
+    hidden: st.hidden,
+  })
+}
+
 function render(): void {
   const st = store.get()
   regionList?.update(buildRows())
   toolbar?.setScale(st.scale, st.interactMode === 'scale')
   toolbar?.setNodeMode(st.interactMode === 'node')
   toolbar?.setLoupe(st.loupeOn)
+  toolbar?.setFaces(st.facesView)
+  renderFaces(st)
   const { source } = st
   if (!source || !base) return
   const key = `${st.mode}:${st.lo}:${st.hi}`
@@ -289,6 +321,7 @@ toolbar = toolbarRoot
         if (!loupeOn) loupe?.classList.remove('visible')
         store.set({ loupeOn })
       },
+      onFaces: () => store.set({ facesView: !store.get().facesView }),
       onSave: saveProject,
       onLoadProject: (f) => void loadProject(f),
       onHelp: () => help.toggle(),

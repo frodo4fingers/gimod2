@@ -39,6 +39,14 @@ const SECTIONS: ReadonlyArray<{ title: string; rows: ReadonlyArray<[string, stri
     ],
   },
   {
+    title: 'Polygons (verify)',
+    rows: [
+      ['Polygons button', 'Toggle a live face view below the image'],
+      ['Filled face', 'A closed region; its colour = the marker it holds'],
+      ['Red marker ring', 'Region is open or merged — its boundary needs closing'],
+    ],
+  },
+  {
     title: 'Set scale',
     rows: [
       ['Set scale → drag a segment', 'Draw over a feature of known length'],

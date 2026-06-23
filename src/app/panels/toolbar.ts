@@ -10,6 +10,7 @@ export interface ToolbarCallbacks {
   onScaleReset(): void // reset scale back to 1 px = 1 unit
   onNodeMode(): void // toggle manual node/edge editing
   onLoupe(): void // toggle the magnifier loupe
+  onFaces(): void // toggle the live polygon (face) view
   onSave(): void // download the project json
   onLoadProject(file: File): void // open a saved project
   onHelp(): void // open the help cheat sheet
@@ -19,6 +20,7 @@ export interface ToolbarHandle {
   setScale(scale: number, active: boolean): void
   setNodeMode(active: boolean): void
   setLoupe(active: boolean): void
+  setFaces(active: boolean): void
 }
 
 export function mountToolbar(root: HTMLElement, cb: ToolbarCallbacks): ToolbarHandle {
@@ -45,6 +47,7 @@ export function mountToolbar(root: HTMLElement, cb: ToolbarCallbacks): ToolbarHa
     <div class="tb-group">
       <button id="nodeedit" type="button">Edit nodes</button>
       <button id="loupe-toggle" type="button">Loupe</button>
+      <button id="faces-toggle" type="button">Polygons</button>
     </div>
     <div class="tb-group">
       <button id="export" type="button">Export .poly</button>
@@ -67,11 +70,17 @@ export function mountToolbar(root: HTMLElement, cb: ToolbarCallbacks): ToolbarHa
   const loadProj = root.querySelector<HTMLInputElement>('#loadproj')
   const nodeBtn = root.querySelector<HTMLButtonElement>('#nodeedit')
   const loupeBtn = root.querySelector<HTMLButtonElement>('#loupe-toggle')
+  const facesBtn = root.querySelector<HTMLButtonElement>('#faces-toggle')
   const helpBtn = root.querySelector<HTMLButtonElement>('#help')
-  const noop = { setScale: () => {}, setNodeMode: () => {}, setLoupe: () => {} }
+  const noop = {
+    setScale: () => {},
+    setNodeMode: () => {},
+    setLoupe: () => {},
+    setFaces: () => {},
+  }
   if (!lo || !hi || !file || !mode || !extractBtn || !exportBtn) return noop
   if (!scaleBtn || !scaleReset || !scaleReadout || !saveBtn || !loadProj || !nodeBtn) return noop
-  if (!loupeBtn || !helpBtn) return noop
+  if (!loupeBtn || !facesBtn || !helpBtn) return noop
 
   const syncControls = (): void => {
     const isMaterial = mode.value === 'material'
@@ -97,6 +106,7 @@ export function mountToolbar(root: HTMLElement, cb: ToolbarCallbacks): ToolbarHa
   scaleReset.addEventListener('click', () => cb.onScaleReset())
   nodeBtn.addEventListener('click', () => cb.onNodeMode())
   loupeBtn.addEventListener('click', () => cb.onLoupe())
+  facesBtn.addEventListener('click', () => cb.onFaces())
   helpBtn.addEventListener('click', () => cb.onHelp())
   saveBtn.addEventListener('click', () => cb.onSave())
   loadProj.addEventListener('change', (e) => {
@@ -118,6 +128,9 @@ export function mountToolbar(root: HTMLElement, cb: ToolbarCallbacks): ToolbarHa
     },
     setLoupe(active) {
       loupeBtn.classList.toggle('active', active)
+    },
+    setFaces(active) {
+      facesBtn.classList.toggle('active', active)
     },
   }
 }
