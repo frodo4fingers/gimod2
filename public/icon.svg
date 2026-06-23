@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="32" height="32">
+  <title>GIMod</title>
+  <rect x="1" y="1" width="30" height="30" rx="7" fill="#151a22" />
+  <path
+    d="M16 6.5 L24.5 24 L7.5 24 Z"
+    fill="#2f6fe6"
+    fill-opacity="0.18"
+    stroke="#3b82f6"
+    stroke-width="2.4"
+    stroke-linejoin="round"
+  />
+  <g fill="#ffc800">
+    <circle cx="16" cy="6.5" r="2.7" />
+    <circle cx="24.5" cy="24" r="2.7" />
+    <circle cx="7.5" cy="24" r="2.7" />
+  </g>
+</svg>
