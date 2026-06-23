@@ -144,3 +144,51 @@ button {
 #loupe.visible {
   display: block;
 }
+
+/* Help cheat-sheet dialog (toolbar "?" button). */
+.help-dialog {
+  max-width: 560px;
+  width: calc(100vw - 2rem);
+  max-height: 80vh;
+  padding: 0;
+  border: 1px solid #8888;
+  border-radius: 8px;
+}
+.help-dialog::backdrop {
+  background: rgba(0, 0, 0, 0.5);
+}
+.help-dialog header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.75rem 1rem;
+  border-bottom: 1px solid #8884;
+  position: sticky;
+  top: 0;
+  background: Canvas;
+}
+.help-dialog header h2 {
+  margin: 0;
+  font-size: 1.1rem;
+}
+.help-body {
+  padding: 0 1rem 1rem;
+  overflow-y: auto;
+}
+.help-body h3 {
+  margin: 1rem 0 0.25rem;
+  font-size: 0.95rem;
+}
+.help-body dl {
+  display: grid;
+  grid-template-columns: minmax(9rem, max-content) 1fr;
+  gap: 0.2rem 0.75rem;
+  margin: 0;
+}
+.help-body dt {
+  font-weight: 600;
+}
+.help-body dd {
+  margin: 0;
+  opacity: 0.85;
+}

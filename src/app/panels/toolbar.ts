@@ -8,12 +8,17 @@ export interface ToolbarCallbacks {
   onExport(): void
   onScaleMode(): void // toggle the scale-reference gesture
   onScaleReset(): void // reset scale back to 1 px = 1 unit
+  onNodeMode(): void // toggle manual node/edge editing
+  onLoupe(): void // toggle the magnifier loupe
   onSave(): void // download the project json
   onLoadProject(file: File): void // open a saved project
+  onHelp(): void // open the help cheat sheet
 }
 
 export interface ToolbarHandle {
   setScale(scale: number, active: boolean): void
+  setNodeMode(active: boolean): void
+  setLoupe(active: boolean): void
 }
 
 export function mountToolbar(root: HTMLElement, cb: ToolbarCallbacks): ToolbarHandle {
@@ -29,9 +34,12 @@ export function mountToolbar(root: HTMLElement, cb: ToolbarCallbacks): ToolbarHa
     <button id="scale" type="button">Set scale</button>
     <span id="scale-readout">1 px = 1 unit</span>
     <button id="scale-reset" type="button">↺</button>
+    <button id="nodeedit" type="button">Edit nodes</button>
+    <button id="loupe-toggle" type="button">Loupe</button>
     <button id="export" type="button">Export .poly</button>
     <button id="save" type="button">Save project</button>
     <label class="load-project">Load project<input id="loadproj" type="file" accept=".json,application/json" hidden /></label>
+    <button id="help" type="button" title="Help">?</button>
   `
   const lo = root.querySelector<HTMLInputElement>('#lo')
   const hi = root.querySelector<HTMLInputElement>('#hi')
@@ -44,10 +52,13 @@ export function mountToolbar(root: HTMLElement, cb: ToolbarCallbacks): ToolbarHa
   const scaleReadout = root.querySelector<HTMLSpanElement>('#scale-readout')
   const saveBtn = root.querySelector<HTMLButtonElement>('#save')
   const loadProj = root.querySelector<HTMLInputElement>('#loadproj')
-  if (!lo || !hi || !file || !mode || !extractBtn || !exportBtn) return { setScale: () => {} }
-  if (!scaleBtn || !scaleReset || !scaleReadout || !saveBtn || !loadProj) {
-    return { setScale: () => {} }
-  }
+  const nodeBtn = root.querySelector<HTMLButtonElement>('#nodeedit')
+  const loupeBtn = root.querySelector<HTMLButtonElement>('#loupe-toggle')
+  const helpBtn = root.querySelector<HTMLButtonElement>('#help')
+  const noop = { setScale: () => {}, setNodeMode: () => {}, setLoupe: () => {} }
+  if (!lo || !hi || !file || !mode || !extractBtn || !exportBtn) return noop
+  if (!scaleBtn || !scaleReset || !scaleReadout || !saveBtn || !loadProj || !nodeBtn) return noop
+  if (!loupeBtn || !helpBtn) return noop
 
   const syncControls = (): void => {
     const isMaterial = mode.value === 'material'
@@ -71,6 +82,9 @@ export function mountToolbar(root: HTMLElement, cb: ToolbarCallbacks): ToolbarHa
   exportBtn.addEventListener('click', () => cb.onExport())
   scaleBtn.addEventListener('click', () => cb.onScaleMode())
   scaleReset.addEventListener('click', () => cb.onScaleReset())
+  nodeBtn.addEventListener('click', () => cb.onNodeMode())
+  loupeBtn.addEventListener('click', () => cb.onLoupe())
+  helpBtn.addEventListener('click', () => cb.onHelp())
   saveBtn.addEventListener('click', () => cb.onSave())
   loadProj.addEventListener('change', (e) => {
     const f = (e.target as HTMLInputElement).files?.[0]
@@ -84,6 +98,13 @@ export function mountToolbar(root: HTMLElement, cb: ToolbarCallbacks): ToolbarHa
       scaleBtn.textContent = active ? 'Drag a segment…' : 'Set scale'
       const unit = scale === 1 ? '1 px = 1 unit' : `1 px = ${scale.toPrecision(4)} units`
       scaleReadout.textContent = unit
+    },
+    setNodeMode(active) {
+      nodeBtn.classList.toggle('active', active)
+      nodeBtn.textContent = active ? 'Editing nodes…' : 'Edit nodes'
+    },
+    setLoupe(active) {
+      loupeBtn.classList.toggle('active', active)
     },
   }
 }

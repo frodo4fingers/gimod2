@@ -3,6 +3,8 @@ import type { PLCGraph } from '../../core/plc/graph'
 export interface OverlayOptions {
   hidden?: Set<number> // region ids to omit
   selection?: number | null // region id to highlight
+  hover?: number | null // region id under the sidebar cursor, lit up brighter
+  nodeSelection?: number | null // node id to highlight (node-edit mode)
   scaleSeg?: { a: { x: number; y: number }; b: { x: number; y: number } } | null // scale ref preview
 }
 
@@ -20,6 +22,7 @@ export function drawOverlay(
   ctx.clearRect(0, 0, width, height)
   const hidden = opts.hidden ?? new Set<number>()
   const selection = opts.selection ?? null
+  const hover = opts.hover ?? null
 
   // Scale overlay strokes to the image size so they stay visible when the
   // canvas is shrunk to fit the stage (a 1px line on a 1200px canvas vanishes).
@@ -38,23 +41,41 @@ export function drawOverlay(
   }
   ctx.stroke()
 
-  // nodes
+  // nodes — small cyan squares; the node-edit selection gets an enlarged white-ringed dot.
+  const nodeSelection = opts.nodeSelection ?? null
   ctx.fillStyle = 'rgba(0, 200, 255, 0.95)'
   const d = s * 2
-  for (const n of graph.nodes) ctx.fillRect(n.x - d / 2, n.y - d / 2, d, d)
+  for (const n of graph.nodes) {
+    if (n.id === nodeSelection) continue
+    ctx.fillRect(n.x - d / 2, n.y - d / 2, d, d)
+  }
+  if (nodeSelection !== null) {
+    const sel = graph.nodes[nodeSelection]
+    if (sel) {
+      ctx.beginPath()
+      ctx.arc(sel.x, sel.y, s * 3, 0, Math.PI * 2)
+      ctx.fillStyle = 'rgba(0, 200, 255, 0.95)'
+      ctx.fill()
+      ctx.lineWidth = s
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.95)'
+      ctx.stroke()
+    }
+  }
 
   // region markers — filled disc with dark outline so they read on any colour. Holes
   // read magenta; the selected region is enlarged with a white ring. Hidden regions and
   // background (no marker exported) are skipped.
   for (const r of graph.regions) {
     if (r.kind === 'background' || hidden.has(r.id)) continue
-    const selected = r.id === selection
+    // Both the selected region and the one hovered in the sidebar list are lit up:
+    // enlarged with a white ring so the eye jumps straight to it.
+    const emph = r.id === selection || r.id === hover
     ctx.beginPath()
-    ctx.arc(r.x, r.y, s * (selected ? 3.5 : 2.5), 0, Math.PI * 2)
+    ctx.arc(r.x, r.y, s * (emph ? 3.5 : 2.5), 0, Math.PI * 2)
     ctx.fillStyle = r.kind === 'hole' ? 'rgba(255, 0, 200, 0.95)' : 'rgba(255, 200, 0, 0.95)'
     ctx.fill()
-    ctx.lineWidth = selected ? s : Math.max(1, s / 2)
-    ctx.strokeStyle = selected ? 'rgba(255, 255, 255, 0.95)' : 'rgba(0, 0, 0, 0.8)'
+    ctx.lineWidth = emph ? s : Math.max(1, s / 2)
+    ctx.strokeStyle = emph ? 'rgba(255, 255, 255, 0.95)' : 'rgba(0, 0, 0, 0.8)'
     ctx.stroke()
   }
 

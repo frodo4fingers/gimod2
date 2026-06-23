@@ -9,11 +9,14 @@ import {
   quantizeColors,
 } from '../core/image/segment'
 import { type BinaryImage, binarize } from '../core/image/threshold'
+import { connectNodes, deleteNode, moveNode, splitEdge } from '../core/plc/edit'
 import { type PLCGraph, type RegionKind, emptyGraph } from '../core/plc/graph'
 import { writePoly } from '../core/poly/write'
 import { type ProjectData, parseProject, serializeProject } from '../core/project/io'
 import { type DragMarker, mountMarkerDrag } from './interact/marker-drag'
+import { type EditEdge, type EditNode, mountNodeEdit } from './interact/node-edit'
 import { type Pt, mountScaleRef } from './interact/scale-ref'
+import { mountHelp } from './panels/help'
 import { mountLoupe } from './panels/loupe'
 import { type RegionRow, mountRegionList } from './panels/region-list'
 import { mountToolbar } from './panels/toolbar'
@@ -28,12 +31,15 @@ interface AppState {
   mode: Mode
   graph: PLCGraph
   selection: number | null // selected region id, or null
+  hover: number | null // region id hovered in the sidebar list (lit up on the canvas)
+  nodeSelection: number | null // selected node id (node-edit mode), or null
   hidden: Set<number> // region ids hidden from the overlay (UI-only, not in the graph)
   scale: number // px -> export unit (e.g. metres); 1 until a scale reference is set
   interactMode: InteractMode // which canvas gesture is active
+  loupeOn: boolean // magnifier loupe visibility (off by default)
 }
 
-type InteractMode = 'select' | 'scale'
+type InteractMode = 'select' | 'scale' | 'node'
 
 const engine = new AlgorithmicEngine()
 const store = createStore<AppState>({
@@ -43,15 +49,21 @@ const store = createStore<AppState>({
   mode: 'separator',
   graph: emptyGraph(),
   selection: null,
+  hover: null,
+  nodeSelection: null,
   hidden: new Set(),
   scale: 1,
   interactMode: 'select',
+  loupeOn: false,
 })
 const base = document.querySelector<HTMLCanvasElement>('#base')
 const overlay = document.querySelector<HTMLCanvasElement>('#overlay')
 const stack = document.querySelector<HTMLElement>('#canvas-stack')
 const loupe = document.querySelector<HTMLCanvasElement>('#loupe')
-if (stack && base && overlay && loupe) mountLoupe({ stack, base, overlay, loupe })
+if (stack && base && overlay && loupe) {
+  mountLoupe({ stack, base, overlay, loupe, enabled: () => store.get().loupeOn })
+}
+const help = mountHelp()
 
 // Assigned once mounted below; render() (defined earlier) updates them.
 let regionList: ReturnType<typeof mountRegionList> | null = null
@@ -111,6 +123,8 @@ function render(): void {
   const st = store.get()
   regionList?.update(buildRows())
   toolbar?.setScale(st.scale, st.interactMode === 'scale')
+  toolbar?.setNodeMode(st.interactMode === 'node')
+  toolbar?.setLoupe(st.loupeOn)
   const { source } = st
   if (!source || !base) return
   const key = `${st.mode}:${st.lo}:${st.hi}`
@@ -124,6 +138,8 @@ function render(): void {
     drawOverlay(overlay, st.graph, source.width, source.height, {
       hidden: st.hidden,
       selection: st.selection,
+      hover: st.hover,
+      nodeSelection: st.interactMode === 'node' ? st.nodeSelection : null,
       scaleSeg: scalePreview,
     })
   }
@@ -144,7 +160,13 @@ async function loadFile(file: File): Promise<void> {
     ctx.drawImage(bitmap, 0, 0)
     const raw = ctx.getImageData(0, 0, bitmap.width, bitmap.height)
     const source = downscale({ data: raw.data, width: raw.width, height: raw.height }, 1200)
-    store.set({ source, graph: emptyGraph(), selection: null, hidden: new Set() })
+    store.set({
+      source,
+      graph: emptyGraph(),
+      selection: null,
+      nodeSelection: null,
+      hidden: new Set(),
+    })
   } catch {
     window.alert('Could not load image — please choose a valid image file.')
   }
@@ -236,6 +258,7 @@ async function loadProject(file: File): Promise<void> {
     lo: data.lo,
     hi: data.hi,
     selection: null,
+    nodeSelection: null,
     hidden: new Set(),
     interactMode: 'select',
   })
@@ -254,8 +277,18 @@ toolbar = toolbarRoot
         store.set({ interactMode: next })
       },
       onScaleReset: () => store.set({ scale: 1 }),
+      onNodeMode: () => {
+        const next = store.get().interactMode === 'node' ? 'select' : 'node'
+        store.set({ interactMode: next, nodeSelection: null })
+      },
+      onLoupe: () => {
+        const loupeOn = !store.get().loupeOn
+        if (!loupeOn) loupe?.classList.remove('visible')
+        store.set({ loupeOn })
+      },
       onSave: saveProject,
       onLoadProject: (f) => void loadProject(f),
+      onHelp: () => help.toggle(),
     })
   : null
 
@@ -280,6 +313,7 @@ const sidebar = document.querySelector<HTMLElement>('#sidebar')
 regionList = sidebar
   ? mountRegionList(sidebar, {
       onSelect: (id) => store.set({ selection: id }),
+      onHover: (id) => store.set({ hover: id }),
       onMarker: setMarker,
       onKind: setKind,
       onToggleHide: toggleHide,
@@ -302,6 +336,24 @@ function hitRadius(): number {
 function moveRegion(id: number, x: number, y: number): void {
   setRegions((rs) => rs.map((r) => (r.id === id ? { ...r, x, y } : r)))
 }
+
+// --- Manual node/edge editing (interactMode 'node') ---
+function editNodes(): EditNode[] {
+  return store.get().graph.nodes.map((n) => ({ id: n.id, x: n.x, y: n.y }))
+}
+function editEdges(): EditEdge[] {
+  const { nodes, edges } = store.get().graph
+  return edges.flatMap((e) => {
+    const a = nodes[e.n1]
+    const b = nodes[e.n2]
+    return a && b ? [{ id: e.id, ax: a.x, ay: a.y, bx: b.x, by: b.y }] : []
+  })
+}
+function splitEdgeAt(edgeId: number, x: number, y: number): number | null {
+  const newId = store.get().graph.nodes.length // appended node's id
+  store.set({ graph: splitEdge(store.get().graph, edgeId, x, y) })
+  return newId
+}
 if (stack && base) {
   mountMarkerDrag(stack, {
     base,
@@ -320,7 +372,45 @@ if (stack && base) {
     },
     onMeasure: measureScale,
   })
+  mountNodeEdit(stack, {
+    base,
+    enabled: () => store.get().interactMode === 'node',
+    nodes: editNodes,
+    edges: editEdges,
+    selection: () => store.get().nodeSelection,
+    hitRadius,
+    onSelect: (id) => store.set({ nodeSelection: id }),
+    onMove: (id, x, y) => store.set({ graph: moveNode(store.get().graph, id, x, y) }),
+    onSplit: splitEdgeAt,
+    onConnect: (a, b) => store.set({ graph: connectNodes(store.get().graph, a, b) }),
+  })
 }
+
+// Delete the selected node (and its incident edges) with Delete/Backspace while editing.
+window.addEventListener('keydown', (e) => {
+  if (store.get().interactMode !== 'node') return
+  if (e.key !== 'Delete' && e.key !== 'Backspace') return
+  const id = store.get().nodeSelection
+  if (id === null) return
+  e.preventDefault()
+  store.set({ graph: deleteNode(store.get().graph, id), nodeSelection: null })
+})
+
+// Up/Down arrows step the region selection through the list (once a region is selected),
+// unless focus is in a form control so typing in the marker field still works.
+window.addEventListener('keydown', (e) => {
+  if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return
+  if ((e.target as HTMLElement)?.closest('input, select, textarea')) return
+  const { graph, selection } = store.get()
+  const ids = graph.regions.map((r) => r.id)
+  if (selection === null || ids.length === 0) return
+  const i = ids.indexOf(selection)
+  if (i < 0) return
+  e.preventDefault()
+  const n = ids.length
+  const next = e.key === 'ArrowDown' ? ids[(i + 1) % n] : ids[(i - 1 + n) % n]
+  store.set({ selection: next })
+})
 
 // Prompt for the real length of the drawn segment and store the px -> unit scale.
 function measureScale(a: Pt, b: Pt): void {

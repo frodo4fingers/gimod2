@@ -188,3 +188,14 @@ Local AI (SlimSAM/MobileSAM), external AI adapter, meshing, drawing tools, pyGIM
 - Authored spec + M1 plan + M2 plan via brainstorming → writing-plans.
 - Implemented M1 fully TDD: 16 tests green, typecheck/lint clean, browser-verified, merged to `main`.
 - Caught & fixed live: `vite.config` import (vitest/config), unused `engine` const, paste-handler iterability, TS 5.7 `Uint8ClampedArray<ArrayBuffer>` generic, Biome `.claude` exclusion.
+
+## Milestone 4 — Phase 4: manual node/edge editing (branch phase4-node-edit)
+Pure, immutable PLC edits in `src/core/plc/edit.ts` + `node-edit.ts` interaction + 3rd interactMode 'node'.
+- [x] core ops: moveNode, deleteNode(+incident edges, reindex), deleteEdge, connectNodes(no dup/self-loop), splitEdge — `src/core/plc/edit.ts` + tests
+- [x] interaction: `src/app/interact/node-edit.ts` — drag node=move, click edge=split+drag, shift-click=connect, empty=deselect
+- [x] state: AppState.nodeSelection, InteractMode 'node'; mount + Delete/Backspace=deleteNode — `main.ts`
+- [x] toolbar "Edit nodes" toggle (.active) + handle.setNodeMode — `toolbar.ts`
+- [x] overlay: white-ringed selected node — `overlay.ts`
+- [ ] gate: user runs `{ npx vitest run; npm run typecheck; npm run lint; } > test.log 2>&1`
+- [ ] browser verify: drag a vertex, split an edge, connect two nodes, delete a node; export .poly stays valid
+Deferred to v2: draw a brand-new free-floating polyline boundary (split+connect already reshapes/closes existing ones).

@@ -19,6 +19,7 @@ export interface RegionRow {
 
 export interface RegionListCallbacks {
   onSelect(id: number | null): void
+  onHover(id: number | null): void // row hover -> light up the marker on the canvas
   onMarker(id: number, marker: number): void
   onKind(id: number, kind: RegionKind): void
   onToggleHide(id: number): void
@@ -36,6 +37,7 @@ export function mountRegionList(
   const list = document.createElement('div')
   list.className = 'region-list'
   root.replaceChildren(header, list)
+  let lastSelected: number | null = null
 
   function update(rows: RegionRow[]): void {
     const regions = rows.filter((r) => r.kind === 'region').length
@@ -45,6 +47,7 @@ export function mountRegionList(
       ...rows.map((r) => {
         const row = document.createElement('div')
         row.className = 'region-row'
+        row.dataset.id = String(r.id)
         if (r.selected) row.classList.add('selected')
         if (r.hidden) row.classList.add('hidden')
         // Select on a click anywhere on the row except the interactive controls.
@@ -52,6 +55,8 @@ export function mountRegionList(
           if ((e.target as HTMLElement).closest('input, select, button')) return
           cb.onSelect(r.selected ? null : r.id)
         })
+        row.addEventListener('mouseenter', () => cb.onHover(r.id))
+        row.addEventListener('mouseleave', () => cb.onHover(null))
 
         const swatch = document.createElement('span')
         swatch.className = 'swatch'
@@ -102,6 +107,15 @@ export function mountRegionList(
         return row
       }),
     )
+
+    // When the selection changes (e.g. arrow-key navigation) bring its row into view.
+    const sel = rows.find((r) => r.selected)?.id ?? null
+    if (sel !== null && sel !== lastSelected) {
+      list.querySelector<HTMLElement>(`.region-row[data-id="${sel}"]`)?.scrollIntoView({
+        block: 'nearest',
+      })
+    }
+    lastSelected = sel
   }
 
   return { update }

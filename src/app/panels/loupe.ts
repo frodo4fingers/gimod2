@@ -11,11 +11,12 @@ interface LoupeEls {
   base: HTMLCanvasElement
   overlay: HTMLCanvasElement
   loupe: HTMLCanvasElement
+  enabled(): boolean // the loupe is off by default; only show it when toggled on
 }
 
 const SIZE = 260 // loupe is SIZE x SIZE device px
 
-export function mountLoupe({ stack, base, overlay, loupe }: LoupeEls): void {
+export function mountLoupe({ stack, base, overlay, loupe, enabled }: LoupeEls): void {
   loupe.width = SIZE
   loupe.height = SIZE
   const maybeCtx = loupe.getContext('2d')
@@ -26,6 +27,10 @@ export function mountLoupe({ stack, base, overlay, loupe }: LoupeEls): void {
   let lastEvent: MouseEvent | null = null
 
   function draw(e: MouseEvent): void {
+    if (!enabled()) {
+      loupe.classList.remove('visible')
+      return
+    }
     const p = clientToImage(base, e.clientX, e.clientY)
     if (!p) {
       loupe.classList.remove('visible')
