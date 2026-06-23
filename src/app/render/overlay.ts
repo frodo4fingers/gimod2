@@ -6,6 +6,7 @@ export interface OverlayOptions {
   hover?: number | null // region id under the sidebar cursor, lit up brighter
   nodeSelection?: number | null // node id to highlight (node-edit mode)
   scaleSeg?: { a: { x: number; y: number }; b: { x: number; y: number } } | null // scale ref preview
+  connectSeg?: { a: { x: number; y: number }; b: { x: number; y: number } } | null // connect-edge rubber-band
 }
 
 export function drawOverlay(
@@ -77,6 +78,21 @@ export function drawOverlay(
     ctx.lineWidth = emph ? s : Math.max(1, s / 2)
     ctx.strokeStyle = emph ? 'rgba(255, 255, 255, 0.95)' : 'rgba(0, 0, 0, 0.8)'
     ctx.stroke()
+  }
+
+  // Connect-edge rubber-band (node-edit shift-drag): a dashed cyan line from the source
+  // node to the cursor, so it reads as the edge-to-be against the solid existing edges.
+  const con = opts.connectSeg
+  if (con) {
+    ctx.save()
+    ctx.lineWidth = s
+    ctx.setLineDash([s * 3, s * 2])
+    ctx.strokeStyle = 'rgba(0, 200, 255, 0.95)'
+    ctx.beginPath()
+    ctx.moveTo(con.a.x, con.a.y)
+    ctx.lineTo(con.b.x, con.b.y)
+    ctx.stroke()
+    ctx.restore()
   }
 
   // Scale reference segment (while the user is dragging it out).

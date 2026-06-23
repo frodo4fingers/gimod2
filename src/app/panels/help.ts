@@ -51,7 +51,7 @@ const SECTIONS: ReadonlyArray<{ title: string; rows: ReadonlyArray<[string, stri
     rows: [
       ['Drag a node', 'Move a boundary vertex'],
       ['Click on an edge', 'Insert a new vertex there and drag it'],
-      ['Shift-click another node', 'Connect it to the selected node with an edge'],
+      ['Shift-drag node → node', 'Draw an edge between them (e.g. close a gap)'],
       ['Delete / Backspace', 'Remove the selected node and its edges'],
     ],
   },

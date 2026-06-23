@@ -1,10 +1,10 @@
 import { clientToImage } from './canvas-coords'
 
 // Manual node/edge editing on the canvas (active only in interactMode 'node'). Gestures:
-//   - pointerdown near a node            -> select it and drag (move live)
-//   - shift + pointerdown on another node -> connect it to the selected node (no drag)
-//   - pointerdown on an edge (not a node) -> split the edge there and drag the new node
-//   - pointerdown on empty space          -> clear the node selection
+//   - pointerdown near a node             -> select it and drag (move live)
+//   - shift + drag from a node to another -> draw an edge connecting them (rubber-band)
+//   - pointerdown on an edge (not a node)  -> split the edge there and drag the new node
+//   - pointerdown on empty space           -> clear the node selection
 // Deleting the selected node is a keyboard action wired in main.ts. All coordinates are
 // mapped to image pixels through the shared canvas-coords letterbox transform.
 
@@ -27,13 +27,18 @@ export interface NodeEditDeps {
   enabled(): boolean // true only while interactMode === 'node'
   nodes(): EditNode[]
   edges(): EditEdge[]
-  selection(): number | null // currently selected node id (the shift-connect source)
   hitRadius(): number // pick radius in image px
   onSelect(id: number | null): void
   onMove(id: number, x: number, y: number): void
   onSplit(edgeId: number, x: number, y: number): number | null // returns the new node id to drag
   onConnect(a: number, b: number): void
+  onConnectPreview(seg: { a: Pt; b: Pt } | null): void // live rubber-band while drawing an edge
   onEnd?(): void
+}
+
+interface Pt {
+  x: number
+  y: number
 }
 
 // Closest point on segment AB to P, with its squared distance to P.
@@ -56,6 +61,7 @@ function projectToSegment(
 
 export function mountNodeEdit(stack: HTMLElement, deps: NodeEditDeps): void {
   let dragId: number | null = null
+  let connectFrom: { id: number; x: number; y: number } | null = null
 
   function nearestNode(px: number, py: number): number | null {
     const r = deps.hitRadius()
@@ -94,10 +100,15 @@ export function mountNodeEdit(stack: HTMLElement, deps: NodeEditDeps): void {
     }
     const node = nearestNode(p.x, p.y)
     if (node !== null) {
-      const sel = deps.selection()
-      if (e.shiftKey && sel !== null && sel !== node) {
-        deps.onConnect(sel, node)
-        return
+      // Shift starts an edge-draw from this node; a plain press selects and drags it.
+      if (e.shiftKey) {
+        const n = deps.nodes().find((nn) => nn.id === node)
+        if (n) {
+          connectFrom = { id: node, x: n.x, y: n.y }
+          deps.onSelect(node)
+          stack.setPointerCapture(e.pointerId)
+          return
+        }
       }
       dragId = node
       deps.onSelect(node)
@@ -118,13 +129,26 @@ export function mountNodeEdit(stack: HTMLElement, deps: NodeEditDeps): void {
   })
 
   stack.addEventListener('pointermove', (e) => {
-    if (dragId === null) return
     const p = clientToImage(deps.base, e.clientX, e.clientY)
+    if (connectFrom) {
+      if (p) deps.onConnectPreview({ a: { x: connectFrom.x, y: connectFrom.y }, b: p })
+      return
+    }
+    if (dragId === null) return
     if (!p) return
     deps.onMove(dragId, p.x, p.y)
   })
 
   const finish = (e: PointerEvent): void => {
+    if (connectFrom) {
+      const p = clientToImage(deps.base, e.clientX, e.clientY)
+      const target = p ? nearestNode(p.x, p.y) : null
+      if (target !== null && target !== connectFrom.id) deps.onConnect(connectFrom.id, target)
+      connectFrom = null
+      deps.onConnectPreview(null)
+      if (stack.hasPointerCapture(e.pointerId)) stack.releasePointerCapture(e.pointerId)
+      return
+    }
     if (dragId === null) return
     dragId = null
     if (stack.hasPointerCapture(e.pointerId)) stack.releasePointerCapture(e.pointerId)

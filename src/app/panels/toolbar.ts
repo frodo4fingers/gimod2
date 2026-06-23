@@ -23,23 +23,36 @@ export interface ToolbarHandle {
 
 export function mountToolbar(root: HTMLElement, cb: ToolbarCallbacks): ToolbarHandle {
   root.innerHTML = `
-    <input id="file" type="file" accept="image/*" />
-    <select id="mode">
-      <option value="separator">Separator lines (geological)</option>
-      <option value="material" disabled>Material (parked)</option>
-    </select>
-    <label>Threshold low <input id="lo" type="range" min="0" max="255" value="0" /></label>
-    <label>Threshold high <input id="hi" type="range" min="0" max="255" value="90" /></label>
-    <button id="extract" type="button">Detect</button>
-    <button id="scale" type="button">Set scale</button>
-    <span id="scale-readout">1 px = 1 unit</span>
-    <button id="scale-reset" type="button">↺</button>
-    <button id="nodeedit" type="button">Edit nodes</button>
-    <button id="loupe-toggle" type="button">Loupe</button>
-    <button id="export" type="button">Export .poly</button>
-    <button id="save" type="button">Save project</button>
-    <label class="load-project">Load project<input id="loadproj" type="file" accept=".json,application/json" hidden /></label>
-    <button id="help" type="button" title="Help">?</button>
+    <div class="tb-group">
+      <input id="file" type="file" accept="image/*" />
+    </div>
+    <div class="tb-group">
+      <select id="mode" title="Detection mode">
+        <option value="separator">Separator lines (geological)</option>
+        <option value="material" disabled>Material (parked)</option>
+      </select>
+      <label class="tb-range">Low <input id="lo" type="range" min="0" max="255" value="0" /></label>
+      <label class="tb-range">High <input id="hi" type="range" min="0" max="255" value="90" /></label>
+    </div>
+    <div class="tb-group">
+      <button id="extract" type="button" class="primary">Detect</button>
+    </div>
+    <div class="tb-group">
+      <button id="scale" type="button">Set scale</button>
+      <span id="scale-readout">1 px = 1 unit</span>
+      <button id="scale-reset" type="button" class="icon" title="Reset scale">↺</button>
+    </div>
+    <div class="tb-group">
+      <button id="nodeedit" type="button">Edit nodes</button>
+      <button id="loupe-toggle" type="button">Loupe</button>
+    </div>
+    <div class="tb-group">
+      <button id="export" type="button">Export .poly</button>
+      <button id="save" type="button">Save project</button>
+      <label class="load-project">Load project<input id="loadproj" type="file" accept=".json,application/json" hidden /></label>
+    </div>
+    <div class="tb-spacer"></div>
+    <button id="help" type="button" class="icon" title="Help">?</button>
   `
   const lo = root.querySelector<HTMLInputElement>('#lo')
   const hi = root.querySelector<HTMLInputElement>('#hi')

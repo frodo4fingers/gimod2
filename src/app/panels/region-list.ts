@@ -38,8 +38,18 @@ export function mountRegionList(
   list.className = 'region-list'
   root.replaceChildren(header, list)
   let lastSelected: number | null = null
+  let lastSig = ''
 
   function update(rows: RegionRow[]): void {
+    // Rebuild the DOM only when the row data actually changes. Hovering a row drives a
+    // store update (to light up the canvas marker) which re-renders, but the rows are
+    // identical; without this guard every hover would replaceChildren mid-interaction and
+    // destroy the node a click is landing on, making the list unclickable. Hover styling
+    // itself is pure CSS (:hover), so the DOM needs no rebuild for it.
+    const sig = JSON.stringify(rows)
+    if (sig === lastSig) return
+    lastSig = sig
+
     const regions = rows.filter((r) => r.kind === 'region').length
     header.textContent = rows.length === 0 ? 'No regions' : `Regions: ${regions}/${rows.length}`
 

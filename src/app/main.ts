@@ -70,6 +70,8 @@ let regionList: ReturnType<typeof mountRegionList> | null = null
 let toolbar: ReturnType<typeof mountToolbar> | null = null
 // In-progress scale-reference segment, drawn on the overlay while being dragged out.
 let scalePreview: { a: Pt; b: Pt } | null = null
+// In-progress connect-edge rubber-band (node-edit shift-drag), drawn on the overlay.
+let connectPreview: { a: Pt; b: Pt } | null = null
 
 // Near-black threshold for separator/fault/text marks on a geological map. Pixels darker
 // than this on every channel are pulled out of the fill palette and reabsorbed into the
@@ -141,6 +143,7 @@ function render(): void {
       hover: st.hover,
       nodeSelection: st.interactMode === 'node' ? st.nodeSelection : null,
       scaleSeg: scalePreview,
+      connectSeg: connectPreview,
     })
   }
 }
@@ -377,12 +380,15 @@ if (stack && base) {
     enabled: () => store.get().interactMode === 'node',
     nodes: editNodes,
     edges: editEdges,
-    selection: () => store.get().nodeSelection,
     hitRadius,
     onSelect: (id) => store.set({ nodeSelection: id }),
     onMove: (id, x, y) => store.set({ graph: moveNode(store.get().graph, id, x, y) }),
     onSplit: splitEdgeAt,
     onConnect: (a, b) => store.set({ graph: connectNodes(store.get().graph, a, b) }),
+    onConnectPreview: (seg) => {
+      connectPreview = seg
+      render()
+    },
   })
 }
 
