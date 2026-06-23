@@ -4,6 +4,7 @@
   "version": "0.0.0",
   "type": "module",
   "description": "Browser tool that turns a coloured geological map image into a Triangle .poly (PLC) geometry file.",
+  "license": "MIT",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",

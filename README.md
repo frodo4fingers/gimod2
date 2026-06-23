@@ -106,4 +106,4 @@ the browser UI lives in `src/app/`. Deployed to GitHub Pages via `.github/workfl
 
 ## License
 
-Not yet chosen — add a `LICENSE` file before publishing.
+[MIT](LICENSE) © frodo4fingers
