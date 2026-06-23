@@ -82,7 +82,7 @@ export function mountHelp(): HelpHandle {
   dialog.className = 'help-dialog'
   const body = SECTIONS.map(renderSection).join('')
   dialog.innerHTML = `
-    <header><h2>How to use GIMod</h2><button id="help-close" type="button">Close</button></header>
+    <header><h2>How to use GIMod</h2><button id="help-close" type="button" title="Close help">Close</button></header>
     <div class="help-body">${body}</div>
   `
   document.body.appendChild(dialog)

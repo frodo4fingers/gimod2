@@ -26,36 +26,36 @@ export interface ToolbarHandle {
 export function mountToolbar(root: HTMLElement, cb: ToolbarCallbacks): ToolbarHandle {
   root.innerHTML = `
     <div class="tb-group">
-      <input id="file" type="file" accept="image/*" />
+      <input id="file" type="file" accept="image/*" title="Load a coloured map image (or paste / drop one)" />
     </div>
     <div class="tb-group">
       <select id="mode" title="Detection mode">
         <option value="separator">Separator lines (geological)</option>
         <option value="material" disabled>Material (parked)</option>
       </select>
-      <label class="tb-range">Low <input id="lo" type="range" min="0" max="255" value="0" /></label>
-      <label class="tb-range">High <input id="hi" type="range" min="0" max="255" value="90" /></label>
+      <label class="tb-range" title="Material mode: darkest pixel kept as foreground">Low <input id="lo" type="range" min="0" max="255" value="0" /></label>
+      <label class="tb-range" title="Material mode: brightest pixel kept as foreground">High <input id="hi" type="range" min="0" max="255" value="90" /></label>
     </div>
     <div class="tb-group">
-      <button id="extract" type="button" class="primary">Detect</button>
+      <button id="extract" type="button" class="primary" title="Detect regions and place one marker per area">Detect</button>
     </div>
     <div class="tb-group">
-      <button id="scale" type="button">Set scale</button>
+      <button id="scale" type="button" title="Drag a segment of known length to set the real-world scale">Set scale</button>
       <span id="scale-readout">1 px = 1 unit</span>
-      <button id="scale-reset" type="button" class="icon" title="Reset scale">↺</button>
+      <button id="scale-reset" type="button" class="icon" title="Reset scale to 1 px = 1 unit">↺</button>
     </div>
     <div class="tb-group">
-      <button id="nodeedit" type="button">Edit nodes</button>
-      <button id="loupe-toggle" type="button">Loupe</button>
-      <button id="faces-toggle" type="button">Polygons</button>
+      <button id="nodeedit" type="button" title="Edit boundary nodes: drag to move, click an edge to split, shift-drag to connect, Delete to remove">Edit nodes</button>
+      <button id="loupe-toggle" type="button" title="Toggle a magnifier loupe that follows the cursor">Loupe</button>
+      <button id="faces-toggle" type="button" title="Toggle the live polygon view below the image">Polygons</button>
     </div>
     <div class="tb-group">
-      <button id="export" type="button">Export .poly</button>
-      <button id="save" type="button">Save project</button>
-      <label class="load-project">Load project<input id="loadproj" type="file" accept=".json,application/json" hidden /></label>
+      <button id="export" type="button" title="Export the Triangle .poly geometry file">Export .poly</button>
+      <button id="save" type="button" title="Save the project (image + geometry + scale) as JSON">Save project</button>
+      <label class="load-project" title="Open a saved .gimod.json project">Load project<input id="loadproj" type="file" accept=".json,application/json" hidden /></label>
     </div>
     <div class="tb-spacer"></div>
-    <button id="help" type="button" class="icon" title="Help">?</button>
+    <button id="help" type="button" class="icon" title="Show keyboard and mouse help">?</button>
   `
   const lo = root.querySelector<HTMLInputElement>('#lo')
   const hi = root.querySelector<HTMLInputElement>('#hi')

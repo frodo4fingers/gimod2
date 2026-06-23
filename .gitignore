@@ -8,5 +8,13 @@ coverage/
 graphify-out/
 test.log
 
+# exported artifacts (user output, not source)
 gimod.poly
 *.poly
+*.gimod.json
+
+# internal/agent workflow — not needed by users or contributors
+tasks/
+docs/superpowers/
+.impeccable/
+SPEC.md
