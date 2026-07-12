@@ -1,7 +1,7 @@
 {
   "name": "gimod2",
   "private": true,
-  "version": "0.0.0",
+  "version": "0.1.0",
   "type": "module",
   "description": "Browser tool that turns a coloured geological map image into a Triangle .poly (PLC) geometry file.",
   "license": "MIT",
