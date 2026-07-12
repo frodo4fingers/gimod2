@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   connectNodes,
+  connectedComponent,
   deleteEdge,
   deleteNode,
   moveNode,
@@ -49,6 +50,17 @@ describe('plc edit', () => {
     expect(out.edges).toHaveLength(4)
     expect(connectNodes(out, 3, 0).edges).toHaveLength(4) // duplicate (reversed)
     expect(connectNodes(out, 2, 2).edges).toHaveLength(4) // self-loop
+  })
+
+  it('connectedComponent gathers every node reachable through edges', () => {
+    const g = emptyGraph()
+    for (let i = 0; i < 5; i++) addNode(g, i, 0)
+    addEdge(g, 0, 1) // triangle 0-1-2
+    addEdge(g, 1, 2)
+    addEdge(g, 2, 0)
+    addEdge(g, 3, 4) // separate segment 3-4
+    expect([...connectedComponent(g, 0)].sort((a, b) => a - b)).toEqual([0, 1, 2])
+    expect([...connectedComponent(g, 4)].sort((a, b) => a - b)).toEqual([3, 4])
   })
 
   it('splitEdge inserts a node and replaces the edge with two', () => {

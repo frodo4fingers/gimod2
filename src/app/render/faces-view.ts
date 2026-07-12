@@ -10,6 +10,7 @@ export interface FacesViewOptions {
   colors: Map<number, string> // regionId -> css fill colour
   issues: Set<number> // region ids reported as open/ambiguous
   hidden?: Set<number> // region ids omitted (UI-only)
+  segments?: ReadonlyArray<{ ax: number; ay: number; bx: number; by: number }> // all edges
 }
 
 export function drawFacesView(
@@ -39,6 +40,18 @@ export function drawFacesView(
     ctx.fill()
     ctx.lineWidth = s
     ctx.strokeStyle = 'rgba(0, 0, 0, 0.55)'
+    ctx.stroke()
+  }
+
+  // Stroke every edge on top so open polylines (which bound no face) are visible too.
+  if (opts.segments && opts.segments.length > 0) {
+    ctx.lineWidth = s
+    ctx.strokeStyle = 'rgba(0, 0, 0, 0.7)'
+    ctx.beginPath()
+    for (const e of opts.segments) {
+      ctx.moveTo(e.ax, e.ay)
+      ctx.lineTo(e.bx, e.by)
+    }
     ctx.stroke()
   }
 

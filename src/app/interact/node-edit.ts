@@ -1,3 +1,4 @@
+import { projectToSegment } from '../../core/plc/interior-point'
 import { clientToImage } from './canvas-coords'
 
 // Manual node/edge editing on the canvas (active only in interactMode 'node'). Gestures:
@@ -39,24 +40,6 @@ export interface NodeEditDeps {
 interface Pt {
   x: number
   y: number
-}
-
-// Closest point on segment AB to P, with its squared distance to P.
-function projectToSegment(
-  px: number,
-  py: number,
-  ax: number,
-  ay: number,
-  bx: number,
-  by: number,
-): { x: number; y: number; d2: number } {
-  const dx = bx - ax
-  const dy = by - ay
-  const len2 = dx * dx + dy * dy
-  const t = len2 === 0 ? 0 : Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / len2))
-  const x = ax + t * dx
-  const y = ay + t * dy
-  return { x, y, d2: (px - x) ** 2 + (py - y) ** 2 }
 }
 
 export function mountNodeEdit(stack: HTMLElement, deps: NodeEditDeps): void {

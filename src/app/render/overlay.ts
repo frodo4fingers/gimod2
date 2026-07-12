@@ -7,6 +7,13 @@ export interface OverlayOptions {
   nodeSelection?: number | null // node id to highlight (node-edit mode)
   scaleSeg?: { a: { x: number; y: number }; b: { x: number; y: number } } | null // scale ref preview
   connectSeg?: { a: { x: number; y: number }; b: { x: number; y: number } } | null // connect-edge rubber-band
+  draw?: {
+    ring: ReadonlyArray<{ x: number; y: number }> // vertices placed / derived so far
+    cursor: { x: number; y: number } | null // rubber-band tip (polygon in progress)
+    closed: boolean // draw the ring closed (rect/circle/freehand) vs open (polygon)
+    snap: { x: number; y: number } | null // node/edge the cursor is bound to
+  } | null
+  rulers?: { scale: number } | null // px/unit rulers along the top and left edges
 }
 
 export function drawOverlay(
@@ -107,4 +114,91 @@ export function drawOverlay(
     ctx.fillStyle = 'rgba(0, 255, 120, 0.95)'
     for (const p of [seg.a, seg.b]) ctx.fillRect(p.x - s, p.y - s, s * 2, s * 2)
   }
+
+  // In-progress drawn shape (draw mode): dashed cyan ring + vertex dots + snap highlight.
+  const dr = opts.draw
+  if (dr && (dr.ring.length > 0 || dr.cursor)) {
+    ctx.save()
+    ctx.lineWidth = s
+    ctx.setLineDash([s * 3, s * 2])
+    ctx.strokeStyle = 'rgba(0, 200, 255, 0.95)'
+    ctx.beginPath()
+    if (dr.ring.length > 0) {
+      ctx.moveTo(dr.ring[0].x, dr.ring[0].y)
+      for (let i = 1; i < dr.ring.length; i++) ctx.lineTo(dr.ring[i].x, dr.ring[i].y)
+      if (dr.cursor) ctx.lineTo(dr.cursor.x, dr.cursor.y)
+      if (dr.closed) ctx.closePath()
+    } else if (dr.cursor) {
+      ctx.moveTo(dr.cursor.x, dr.cursor.y)
+    }
+    ctx.stroke()
+    ctx.setLineDash([])
+    ctx.fillStyle = 'rgba(0, 200, 255, 0.95)'
+    const hd = s * 2
+    for (const v of dr.ring) ctx.fillRect(v.x - hd / 2, v.y - hd / 2, hd, hd)
+    if (dr.snap) {
+      ctx.beginPath()
+      ctx.arc(dr.snap.x, dr.snap.y, s * 3, 0, Math.PI * 2)
+      ctx.lineWidth = s
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.95)'
+      ctx.stroke()
+    }
+    ctx.restore()
+  }
+
+  if (opts.rulers) drawRulers(ctx, width, height, s, opts.rulers.scale)
+}
+
+// Round a raw spacing up to the nearest 1/2/5 × 10ⁿ so ruler labels land on tidy values.
+function niceStep(raw: number): number {
+  const pow = 10 ** Math.floor(Math.log10(Math.max(raw, 1e-6)))
+  const n = raw / pow
+  const mult = n < 1.5 ? 1 : n < 3 ? 2 : n < 7 ? 5 : 10
+  return mult * pow
+}
+
+// Rulers along the top (x) and left (y) edges, drawn in image space so they scale with the
+// canvas. Labels are in export units (image px × scale), stepped to round values.
+function drawRulers(
+  ctx: CanvasRenderingContext2D,
+  width: number,
+  height: number,
+  s: number,
+  scale: number,
+): void {
+  const band = s * 10
+  const font = s * 5
+  ctx.save()
+  ctx.fillStyle = 'rgba(18, 24, 32, 0.75)'
+  ctx.fillRect(0, 0, width, band)
+  ctx.fillRect(0, 0, band, height)
+  ctx.fillStyle = 'rgba(224, 230, 240, 0.92)'
+  ctx.strokeStyle = 'rgba(224, 230, 240, 0.5)'
+  ctx.lineWidth = Math.max(1, s / 2)
+  ctx.font = `${font}px ui-monospace, monospace`
+  const stepUnits = niceStep((Math.max(width, height) * scale) / 10)
+  const stepPx = Math.max(1, stepUnits / scale)
+  const label = (v: number): string => (Number.isInteger(v) ? String(v) : v.toFixed(1))
+  ctx.textAlign = 'left'
+  ctx.textBaseline = 'top'
+  for (let x = stepPx; x <= width; x += stepPx) {
+    ctx.beginPath()
+    ctx.moveTo(x, 0)
+    ctx.lineTo(x, band)
+    ctx.stroke()
+    ctx.fillText(label(x * scale), x + s * 0.6, s * 0.6)
+  }
+  ctx.textBaseline = 'middle'
+  for (let y = stepPx; y <= height; y += stepPx) {
+    ctx.beginPath()
+    ctx.moveTo(0, y)
+    ctx.lineTo(band, y)
+    ctx.stroke()
+    ctx.save()
+    ctx.translate(band * 0.62, y)
+    ctx.rotate(-Math.PI / 2)
+    ctx.fillText(label(y * scale), s * 0.6, 0)
+    ctx.restore()
+  }
+  ctx.restore()
 }

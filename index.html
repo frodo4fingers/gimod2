@@ -14,6 +14,15 @@
         <div id="canvas-stack">
           <canvas id="base"></canvas>
           <canvas id="overlay"></canvas>
+          <div id="empty-state" class="empty-state" hidden>
+            <img class="empty-mark" src="/icon.svg" width="56" height="56" alt="" />
+            <p class="empty-title">Start a drawing</p>
+            <p class="empty-hint">Create a blank canvas, or load an image to trace over.</p>
+            <div class="empty-actions">
+              <button id="empty-new" type="button" class="primary">New drawing</button>
+              <label class="load-project">Load background<input id="empty-file" type="file" accept="image/*" hidden /></label>
+            </div>
+          </div>
         </div>
         <div id="faces-pane" hidden>
           <canvas id="faces"></canvas>

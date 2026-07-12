@@ -35,3 +35,22 @@ export function drawBinaryPreview(
   }
   ctx.putImageData(new ImageData(out, bin.width, bin.height), 0, 0)
 }
+
+// Render the raw source dimmed, as a tracing backdrop for draw mode (so cyan strokes on
+// the overlay stay legible). `dim` in [0,1] scales rgb toward a light wash; alpha stays
+// opaque.
+export function drawBackdrop(canvas: HTMLCanvasElement, src: RasterImage, dim = 0.45): void {
+  canvas.width = src.width
+  canvas.height = src.height
+  const ctx = canvas.getContext('2d')
+  if (!ctx) return
+  const wash = 255 * (1 - dim) * 0.15
+  const out = new Uint8ClampedArray(src.data.length)
+  for (let i = 0; i < src.width * src.height; i++) {
+    out[i * 4] = src.data[i * 4] * dim + wash
+    out[i * 4 + 1] = src.data[i * 4 + 1] * dim + wash
+    out[i * 4 + 2] = src.data[i * 4 + 2] * dim + wash
+    out[i * 4 + 3] = 255
+  }
+  ctx.putImageData(new ImageData(out, src.width, src.height), 0, 0)
+}

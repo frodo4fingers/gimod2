@@ -32,6 +32,27 @@ const SECTIONS: ReadonlyArray<{ title: string; rows: ReadonlyArray<[string, stri
     rows: [['Drag a marker', 'Move it to a better spot inside its region']],
   },
   {
+    title: 'Draw regions by hand',
+    rows: [
+      ['New drawing', 'Start a blank canvas (or load an image to trace over)'],
+      ['Draw → Polygon', 'Click vertices; close on first point, Enter or dbl-click'],
+      ['Draw → Polyline', 'Open chain of segments; Enter or dbl-click to finish'],
+      ['Draw → Freehand', 'Drag to sketch; kept exactly as drawn (no smoothing)'],
+      ['Draw → Rectangle', 'Drag corner to corner'],
+      ['Draw → Circle', 'Drag centre to radius; set the vertex count in "sides"'],
+      ['Snapping', 'New vertices bind to nearby nodes/edges so regions share borders'],
+      ['Backspace / Esc', 'Drop the last vertex / cancel the current shape'],
+    ],
+  },
+  {
+    title: 'Move, rulers & undo',
+    rows: [
+      ['Move', 'Drag any part of a shape to reposition the whole object'],
+      ['Ruler', 'Toggle rulers (in scale units) along the top and left edges'],
+      ['Undo / Redo', 'Ctrl/⌘ Z and Ctrl/⌘ Shift Z, or the ↶ / ↷ buttons'],
+    ],
+  },
+  {
     title: 'Loupe',
     rows: [
       ['Loupe button', 'Toggle a magnifier that follows the cursor'],

@@ -47,3 +47,22 @@ export function interiorPoint(ring: ReadonlyArray<Point>): Point {
   }
   return { x: bestMid, y }
 }
+
+// Closest point on segment AB to (px,py), with its squared distance. Used for edge
+// hit-testing (node-edit) and for snapping drawn vertices onto existing edges (authoring).
+export function projectToSegment(
+  px: number,
+  py: number,
+  ax: number,
+  ay: number,
+  bx: number,
+  by: number,
+): { x: number; y: number; d2: number } {
+  const dx = bx - ax
+  const dy = by - ay
+  const len2 = dx * dx + dy * dy
+  const t = len2 === 0 ? 0 : Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / len2))
+  const x = ax + t * dx
+  const y = ay + t * dy
+  return { x, y, d2: (px - x) ** 2 + (py - y) ** 2 }
+}

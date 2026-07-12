@@ -16,6 +16,24 @@ export function toGrayscale(img: RasterImage): Uint8Array {
   return out
 }
 
+// A uniformly filled opaque image — the blank drawing canvas. Reusing the RasterImage
+// source slot means overlay sizing, export flipY, faces view and save/load all work with
+// no special-casing for "no image".
+export function blankImage(
+  width: number,
+  height: number,
+  rgb: [number, number, number] = [240, 240, 242],
+): RasterImage {
+  const data = new Uint8ClampedArray(width * height * 4)
+  for (let i = 0; i < width * height; i++) {
+    data[i * 4] = rgb[0]
+    data[i * 4 + 1] = rgb[1]
+    data[i * 4 + 2] = rgb[2]
+    data[i * 4 + 3] = 255
+  }
+  return { data, width, height }
+}
+
 export function downscale(img: RasterImage, maxSide: number): RasterImage {
   const longest = Math.max(img.width, img.height)
   if (longest <= maxSide) return img

@@ -1,6 +1,6 @@
 import { AlgorithmicEngine } from '../core/engine/algorithmic'
 import type { Mode } from '../core/engine/types'
-import { type RasterImage, downscale, toGrayscale } from '../core/image/raster'
+import { type RasterImage, blankImage, downscale, toGrayscale } from '../core/image/raster'
 import {
   colorSeams,
   denoiseLabels,
@@ -9,19 +9,24 @@ import {
   quantizeColors,
 } from '../core/image/segment'
 import { type BinaryImage, binarize } from '../core/image/threshold'
-import { connectNodes, deleteNode, moveNode, splitEdge } from '../core/plc/edit'
+import { type DrawVertex, addPolygon, addPolyline } from '../core/plc/authoring'
+import { connectNodes, connectedComponent, deleteNode, moveNode, splitEdge } from '../core/plc/edit'
 import { type FaceResult, reconstructFaces } from '../core/plc/faces'
 import { type PLCGraph, type RegionKind, emptyGraph } from '../core/plc/graph'
+import { projectToSegment } from '../core/plc/interior-point'
 import { writePoly } from '../core/poly/write'
 import { type ProjectData, parseProject, serializeProject } from '../core/project/io'
+import { createHistory } from './history'
+import { type DrawPreview, type DrawTool, mountDraw } from './interact/draw'
 import { type DragMarker, mountMarkerDrag } from './interact/marker-drag'
 import { type EditEdge, type EditNode, mountNodeEdit } from './interact/node-edit'
+import { mountObjectMove } from './interact/object-move'
 import { type Pt, mountScaleRef } from './interact/scale-ref'
 import { mountHelp } from './panels/help'
 import { mountLoupe } from './panels/loupe'
 import { type RegionRow, mountRegionList } from './panels/region-list'
 import { mountToolbar } from './panels/toolbar'
-import { drawBinaryPreview } from './render/base-layer'
+import { drawBackdrop, drawBinaryPreview } from './render/base-layer'
 import { drawFacesView } from './render/faces-view'
 import { drawOverlay } from './render/overlay'
 import { createStore } from './store'
@@ -40,9 +45,12 @@ interface AppState {
   interactMode: InteractMode // which canvas gesture is active
   loupeOn: boolean // magnifier loupe visibility (off by default)
   facesView: boolean // live polygon (face) view below the image (off by default)
+  drawTool: DrawTool // active tool while in draw mode
+  circleSegments: number // vertex count for the circle tool
+  rulersOn: boolean // axis rulers along the top/left edges (off by default)
 }
 
-type InteractMode = 'select' | 'scale' | 'node'
+type InteractMode = 'select' | 'scale' | 'node' | 'draw' | 'move'
 
 const engine = new AlgorithmicEngine()
 const store = createStore<AppState>({
@@ -59,6 +67,9 @@ const store = createStore<AppState>({
   interactMode: 'select',
   loupeOn: false,
   facesView: false,
+  drawTool: 'polygon',
+  circleSegments: 48,
+  rulersOn: false,
 })
 const base = document.querySelector<HTMLCanvasElement>('#base')
 const overlay = document.querySelector<HTMLCanvasElement>('#overlay')
@@ -66,6 +77,7 @@ const stack = document.querySelector<HTMLElement>('#canvas-stack')
 const loupe = document.querySelector<HTMLCanvasElement>('#loupe')
 const facesPane = document.querySelector<HTMLElement>('#faces-pane')
 const facesCanvas = document.querySelector<HTMLCanvasElement>('#faces')
+const emptyState = document.querySelector<HTMLElement>('#empty-state')
 if (stack && base && overlay && loupe) {
   mountLoupe({ stack, base, overlay, loupe, enabled: () => store.get().loupeOn })
 }
@@ -78,6 +90,10 @@ let toolbar: ReturnType<typeof mountToolbar> | null = null
 let scalePreview: { a: Pt; b: Pt } | null = null
 // In-progress connect-edge rubber-band (node-edit shift-drag), drawn on the overlay.
 let connectPreview: { a: Pt; b: Pt } | null = null
+// In-progress drawn shape preview (draw mode), drawn on the overlay.
+let drawPreview: DrawPreview | null = null
+// Undo/redo history of graph snapshots (structural edits only; continuous drags excluded).
+const history = createHistory<PLCGraph>()
 
 // Near-black threshold for separator/fault/text marks on a geological map. Pixels darker
 // than this on every channel are pulled out of the fill palette and reabsorbed into the
@@ -144,10 +160,16 @@ function renderFaces(st: AppState): void {
     for (const r of graph.regions) facesColors.set(r.id, colorAt(source, r.x, r.y))
     facesGraph = graph
   }
+  const segments = graph.edges.flatMap((e) => {
+    const a = graph.nodes[e.n1]
+    const b = graph.nodes[e.n2]
+    return a && b ? [{ ax: a.x, ay: a.y, bx: b.x, by: b.y }] : []
+  })
   drawFacesView(facesCanvas, facesData.faces, graph.regions, source.width, source.height, {
     colors: facesColors,
     issues: new Set(facesData.issues.map((i) => i.regionId)),
     hidden: st.hidden,
+    segments,
   })
 }
 
@@ -158,13 +180,24 @@ function render(): void {
   toolbar?.setNodeMode(st.interactMode === 'node')
   toolbar?.setLoupe(st.loupeOn)
   toolbar?.setFaces(st.facesView)
+  toolbar?.setDraw(st.interactMode === 'draw')
+  toolbar?.setDrawTool(st.drawTool)
+  toolbar?.setMove(st.interactMode === 'move')
+  toolbar?.setRulers(st.rulersOn)
   renderFaces(st)
   const { source } = st
+  if (emptyState) emptyState.hidden = !!source
+  stack?.classList.toggle('drawing', st.interactMode === 'draw')
+  stack?.classList.toggle('moving', st.interactMode === 'move')
   if (!source || !base) return
-  const key = `${st.mode}:${st.lo}:${st.hi}`
+  const key = `${st.mode}:${st.lo}:${st.hi}:${st.interactMode === 'draw' ? 'draw' : 'mask'}`
   if (source !== baseSource || key !== baseKey) {
-    const bin = currentMask()
-    if (bin) drawBinaryPreview(base, source, bin)
+    if (st.interactMode === 'draw') {
+      drawBackdrop(base, source)
+    } else {
+      const bin = currentMask()
+      if (bin) drawBinaryPreview(base, source, bin)
+    }
     baseSource = source
     baseKey = key
   }
@@ -176,14 +209,38 @@ function render(): void {
       nodeSelection: st.interactMode === 'node' ? st.nodeSelection : null,
       scaleSeg: scalePreview,
       connectSeg: connectPreview,
+      draw: drawPreview,
+      rulers: st.rulersOn ? { scale: st.scale } : null,
     })
   }
 }
 
-// Immutably replace the regions array (edits never mutate the stored graph in place).
-function setRegions(map: (regions: PLCGraph['regions']) => PLCGraph['regions']): void {
-  const { graph } = store.get()
-  store.set({ graph: { ...graph, regions: map(graph.regions) } })
+// Structural graph edits route through here so Ctrl+Z can undo them: a snapshot of the
+// current graph is pushed before the change is applied.
+function commitGraph(next: PLCGraph): void {
+  history.push(store.get().graph)
+  store.set({ graph: next })
+}
+// A drag (marker / node / whole-object move) collapses into one undo step: snapshot once at
+// the first move of the gesture, then update live. `moveDirty` resets on pointerup (below).
+let moveDirty = false
+function liveMove(next: PLCGraph): void {
+  if (!moveDirty) {
+    history.push(store.get().graph)
+    moveDirty = true
+  }
+  store.set({ graph: next })
+}
+window.addEventListener('pointerup', () => {
+  moveDirty = false
+})
+function undo(): void {
+  const prev = history.undo(store.get().graph)
+  if (prev) store.set({ graph: prev, selection: null, nodeSelection: null })
+}
+function redo(): void {
+  const next = history.redo()
+  if (next) store.set({ graph: next })
 }
 
 async function loadFile(file: File): Promise<void> {
@@ -325,14 +382,40 @@ toolbar = toolbarRoot
       onSave: saveProject,
       onLoadProject: (f) => void loadProject(f),
       onHelp: () => help.toggle(),
+      onNewDrawing: () => {
+        store.set({
+          source: blankImage(1200, 900),
+          graph: emptyGraph(),
+          selection: null,
+          nodeSelection: null,
+          hidden: new Set(),
+          interactMode: 'draw',
+          drawTool: 'polygon',
+        })
+      },
+      onDraw: () => {
+        const next = store.get().interactMode === 'draw' ? 'select' : 'draw'
+        store.set({ interactMode: next })
+      },
+      onDrawTool: (drawTool) => store.set({ drawTool, interactMode: 'draw' }),
+      onCircleSegments: (circleSegments) => store.set({ circleSegments }),
+      onMove: () => {
+        const next = store.get().interactMode === 'move' ? 'select' : 'move'
+        store.set({ interactMode: next })
+      },
+      onRulers: () => store.set({ rulersOn: !store.get().rulersOn }),
+      onUndo: undo,
+      onRedo: redo,
     })
   : null
 
 function setMarker(id: number, marker: number): void {
-  setRegions((rs) => rs.map((r) => (r.id === id ? { ...r, marker } : r)))
+  const { graph } = store.get()
+  commitGraph({ ...graph, regions: graph.regions.map((r) => (r.id === id ? { ...r, marker } : r)) })
 }
 function setKind(id: number, kind: RegionKind): void {
-  setRegions((rs) => rs.map((r) => (r.id === id ? { ...r, kind } : r)))
+  const { graph } = store.get()
+  commitGraph({ ...graph, regions: graph.regions.map((r) => (r.id === id ? { ...r, kind } : r)) })
 }
 function toggleHide(id: number): void {
   const hidden = new Set(store.get().hidden)
@@ -341,7 +424,8 @@ function toggleHide(id: number): void {
   store.set({ hidden })
 }
 function deleteRegion(id: number): void {
-  setRegions((rs) => rs.filter((r) => r.id !== id))
+  const { graph } = store.get()
+  commitGraph({ ...graph, regions: graph.regions.filter((r) => r.id !== id) })
   if (store.get().selection === id) store.set({ selection: null })
 }
 
@@ -370,7 +454,8 @@ function hitRadius(): number {
   return Math.max(1, Math.round(Math.max(source.width, source.height) / 400)) * 5
 }
 function moveRegion(id: number, x: number, y: number): void {
-  setRegions((rs) => rs.map((r) => (r.id === id ? { ...r, x, y } : r)))
+  const { graph } = store.get()
+  liveMove({ ...graph, regions: graph.regions.map((r) => (r.id === id ? { ...r, x, y } : r)) })
 }
 
 // --- Manual node/edge editing (interactMode 'node') ---
@@ -387,9 +472,94 @@ function editEdges(): EditEdge[] {
 }
 function splitEdgeAt(edgeId: number, x: number, y: number): number | null {
   const newId = store.get().graph.nodes.length // appended node's id
-  store.set({ graph: splitEdge(store.get().graph, edgeId, x, y) })
+  commitGraph(splitEdge(store.get().graph, edgeId, x, y))
   return newId
 }
+
+// --- Whole-object move (interactMode 'move') ---
+let moveSession: {
+  startNodes: Map<number, { x: number; y: number }>
+  startMarkers: Map<number, { x: number; y: number }>
+  p0: { x: number; y: number }
+} | null = null
+
+// Seed node under the pointer: the nearest node, else the first endpoint of the nearest edge.
+function objectHit(p: { x: number; y: number }): number | null {
+  const { graph } = store.get()
+  const r = hitRadius()
+  let best: number | null = null
+  let bestD = r * r
+  for (const n of graph.nodes) {
+    const d = (n.x - p.x) ** 2 + (n.y - p.y) ** 2
+    if (d <= bestD) {
+      bestD = d
+      best = n.id
+    }
+  }
+  if (best !== null) return best
+  bestD = r * r
+  for (const e of graph.edges) {
+    const a = graph.nodes[e.n1]
+    const b = graph.nodes[e.n2]
+    if (!a || !b) continue
+    const pr = projectToSegment(p.x, p.y, a.x, a.y, b.x, b.y)
+    if (pr.d2 <= bestD) {
+      bestD = pr.d2
+      best = e.n1
+    }
+  }
+  return best
+}
+
+function objectGrab(seed: number, at: { x: number; y: number }): void {
+  const { graph } = store.get()
+  const ids = connectedComponent(graph, seed)
+  const startNodes = new Map<number, { x: number; y: number }>()
+  let minX = Number.POSITIVE_INFINITY
+  let minY = Number.POSITIVE_INFINITY
+  let maxX = Number.NEGATIVE_INFINITY
+  let maxY = Number.NEGATIVE_INFINITY
+  for (const id of ids) {
+    const n = graph.nodes[id]
+    if (!n) continue
+    startNodes.set(id, { x: n.x, y: n.y })
+    minX = Math.min(minX, n.x)
+    minY = Math.min(minY, n.y)
+    maxX = Math.max(maxX, n.x)
+    maxY = Math.max(maxY, n.y)
+  }
+  // Region markers inside the component's bounding box ride along with it.
+  const startMarkers = new Map<number, { x: number; y: number }>()
+  for (const rgn of graph.regions) {
+    if (rgn.x >= minX && rgn.x <= maxX && rgn.y >= minY && rgn.y <= maxY) {
+      startMarkers.set(rgn.id, { x: rgn.x, y: rgn.y })
+    }
+  }
+  moveSession = { startNodes, startMarkers, p0: at }
+  history.push(graph) // one undo entry per object move
+}
+
+function objectDrag(at: { x: number; y: number }): void {
+  const sess = moveSession
+  if (!sess) return
+  const dx = at.x - sess.p0.x
+  const dy = at.y - sess.p0.y
+  const { graph } = store.get()
+  const nodes = graph.nodes.map((n) => {
+    const s = sess.startNodes.get(n.id)
+    return s ? { ...n, x: s.x + dx, y: s.y + dy } : n
+  })
+  const regions = graph.regions.map((rgn) => {
+    const s = sess.startMarkers.get(rgn.id)
+    return s ? { ...rgn, x: s.x + dx, y: s.y + dy } : rgn
+  })
+  store.set({ graph: { ...graph, nodes, regions } })
+}
+
+function objectRelease(): void {
+  moveSession = null
+}
+
 if (stack && base) {
   mountMarkerDrag(stack, {
     base,
@@ -415,13 +585,42 @@ if (stack && base) {
     edges: editEdges,
     hitRadius,
     onSelect: (id) => store.set({ nodeSelection: id }),
-    onMove: (id, x, y) => store.set({ graph: moveNode(store.get().graph, id, x, y) }),
+    onMove: (id, x, y) => liveMove(moveNode(store.get().graph, id, x, y)),
     onSplit: splitEdgeAt,
-    onConnect: (a, b) => store.set({ graph: connectNodes(store.get().graph, a, b) }),
+    onConnect: (a, b) => commitGraph(connectNodes(store.get().graph, a, b)),
     onConnectPreview: (seg) => {
       connectPreview = seg
       render()
     },
+  })
+  mountDraw(stack, {
+    base,
+    enabled: () => store.get().interactMode === 'draw',
+    tool: () => store.get().drawTool,
+    circleSegments: () => store.get().circleSegments,
+    nodes: () => store.get().graph.nodes.map((n) => ({ id: n.id, x: n.x, y: n.y })),
+    edges: editEdges,
+    hitRadius,
+    onPreview: (p) => {
+      drawPreview = p
+      render()
+    },
+    onCommit: (verts: DrawVertex[], opts) => {
+      drawPreview = null
+      const g = store.get().graph
+      const next = opts.closed
+        ? addPolygon(g, verts, { snapTol: opts.snapTol })
+        : addPolyline(g, verts, { snapTol: opts.snapTol })
+      commitGraph(next)
+    },
+  })
+  mountObjectMove(stack, {
+    base,
+    enabled: () => store.get().interactMode === 'move',
+    hit: objectHit,
+    onGrab: objectGrab,
+    onDrag: objectDrag,
+    onRelease: objectRelease,
   })
 }
 
@@ -432,7 +631,8 @@ window.addEventListener('keydown', (e) => {
   const id = store.get().nodeSelection
   if (id === null) return
   e.preventDefault()
-  store.set({ graph: deleteNode(store.get().graph, id), nodeSelection: null })
+  commitGraph(deleteNode(store.get().graph, id))
+  store.set({ nodeSelection: null })
 })
 
 // Up/Down arrows step the region selection through the list (once a region is selected),
@@ -449,6 +649,15 @@ window.addEventListener('keydown', (e) => {
   const n = ids.length
   const next = e.key === 'ArrowDown' ? ids[(i + 1) % n] : ids[(i - 1 + n) % n]
   store.set({ selection: next })
+})
+
+// Ctrl/Cmd+Z undoes the last structural edit; add Shift to redo. Ignored while typing.
+window.addEventListener('keydown', (e) => {
+  if (!(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== 'z') return
+  if ((e.target as HTMLElement)?.closest('input, select, textarea')) return
+  e.preventDefault()
+  if (e.shiftKey) redo()
+  else undo()
 })
 
 // Prompt for the real length of the drawn segment and store the px -> unit scale.
@@ -475,6 +684,15 @@ function handlePasteImage(e: ClipboardEvent): void {
   }
 }
 
+// Empty-state call-to-action (shown when there is no image/canvas yet).
+document.querySelector<HTMLButtonElement>('#empty-new')?.addEventListener('click', () => {
+  store.set({ source: blankImage(1200, 900), interactMode: 'draw', drawTool: 'polygon' })
+})
+document.querySelector<HTMLInputElement>('#empty-file')?.addEventListener('change', (e) => {
+  const f = (e.target as HTMLInputElement).files?.[0]
+  if (f) void loadFile(f)
+})
+
 window.addEventListener('paste', handlePasteImage)
 window.addEventListener('dragover', (e) => e.preventDefault())
 window.addEventListener('drop', (e) => {
@@ -484,3 +702,4 @@ window.addEventListener('drop', (e) => {
 })
 
 store.subscribe(render)
+render() // initial paint so the empty-state call-to-action shows before any image loads

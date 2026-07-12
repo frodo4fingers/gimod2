@@ -39,6 +39,34 @@ export function connectNodes(g: PLCGraph, n1: number, n2: number): PLCGraph {
   return { ...g, edges: [...g.edges, { id: g.edges.length, n1, n2 }] }
 }
 
+// All node ids reachable from `seed` through edges — one connected "object" (a drawn shape
+// and anything snapped to it). Used to translate a whole shape at once.
+export function connectedComponent(g: PLCGraph, seed: number): Set<number> {
+  const adj = new Map<number, number[]>()
+  const link = (a: number, b: number): void => {
+    const l = adj.get(a)
+    if (l) l.push(b)
+    else adj.set(a, [b])
+  }
+  for (const e of g.edges) {
+    link(e.n1, e.n2)
+    link(e.n2, e.n1)
+  }
+  const seen = new Set<number>([seed])
+  const queue = [seed]
+  while (queue.length > 0) {
+    const n = queue.pop()
+    if (n === undefined) break
+    for (const m of adj.get(n) ?? []) {
+      if (!seen.has(m)) {
+        seen.add(m)
+        queue.push(m)
+      }
+    }
+  }
+  return seen
+}
+
 // Split an edge at (x, y): insert a new node there and replace the edge with two edges
 // that inherit its marker. The new node is appended (its id is the next dense index).
 export function splitEdge(g: PLCGraph, edgeId: number, x: number, y: number): PLCGraph {

@@ -444,6 +444,124 @@ body {
   color: var(--ink-muted);
 }
 
+/* ---- Draw mode ---- */
+/* The four tools are mutually exclusive, so they read as one segmented control (joined,
+   the chosen tool filled) rather than four independent toggles. */
+#toolbar .tb-tools {
+  display: inline-flex;
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm);
+}
+#toolbar .tb-tools[hidden] {
+  display: none;
+}
+#toolbar .tb-tools button.icon {
+  min-width: 2rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--s1) var(--s2);
+  color: var(--ink-muted);
+  background: transparent;
+  border: none;
+  border-left: 1px solid var(--border);
+  border-radius: 0;
+}
+#toolbar .tb-tools button.icon:first-child {
+  border-left: none;
+  border-top-left-radius: var(--r-sm);
+  border-bottom-left-radius: var(--r-sm);
+}
+#toolbar .tb-tools button.icon:last-child {
+  border-top-right-radius: var(--r-sm);
+  border-bottom-right-radius: var(--r-sm);
+}
+#toolbar .tb-tools button.icon:hover {
+  background: var(--surface-2);
+  color: var(--ink);
+}
+#toolbar .tb-tools button.icon.active {
+  background: var(--accent);
+  color: var(--accent-fg);
+}
+#toolbar .tb-sides {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s1);
+  font-size: 11px;
+  color: var(--ink-muted);
+}
+#toolbar .tb-sides[hidden] {
+  display: none;
+}
+#toolbar .tb-sides input {
+  width: 3.5rem;
+  font: inherit;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm);
+  padding: 1px var(--s1);
+}
+#canvas-stack.drawing {
+  cursor: crosshair;
+}
+#canvas-stack.moving {
+  cursor: move;
+}
+
+/* ---- Empty state ---- */
+.empty-state {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s2);
+  text-align: center;
+  line-height: 1.5;
+  color: var(--ink-muted);
+}
+.empty-state[hidden] {
+  display: none;
+}
+.empty-mark {
+  width: 56px;
+  height: 56px;
+  margin-bottom: var(--s1);
+  opacity: 0.95;
+}
+.empty-title {
+  margin: 0;
+  font-size: 1.1rem;
+  font-weight: 600;
+  color: var(--ink);
+}
+.empty-hint {
+  margin: 0;
+}
+.empty-actions {
+  display: flex;
+  gap: var(--s2);
+  align-items: center;
+  margin-top: var(--s2);
+}
+.empty-actions .primary {
+  font: inherit;
+  font-weight: 600;
+  color: var(--accent-fg);
+  background: var(--accent);
+  border: 1px solid var(--accent);
+  border-radius: var(--r-sm);
+  padding: var(--s2) var(--s3);
+  cursor: pointer;
+  transition: background 140ms var(--ease);
+}
+.empty-actions .primary:hover {
+  background: var(--accent-hover);
+}
+
 @media (prefers-reduced-motion: reduce) {
   * {
     transition: none !important;
