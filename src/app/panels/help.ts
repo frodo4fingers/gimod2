@@ -32,14 +32,14 @@ const SECTIONS: ReadonlyArray<{ title: string; rows: ReadonlyArray<[string, stri
     rows: [['Drag a marker', 'Move it to a better spot inside its region']],
   },
   {
-    title: 'Draw regions by hand',
+    title: 'Draw tools (pick one from the tool strip)',
     rows: [
       ['New drawing', 'Start a blank canvas (or load an image to trace over)'],
-      ['Draw → Polygon', 'Click vertices; close on first point, Enter or dbl-click'],
-      ['Draw → Polyline', 'Open chain of segments; Enter or dbl-click to finish'],
-      ['Draw → Freehand', 'Drag to sketch; kept exactly as drawn (no smoothing)'],
-      ['Draw → Rectangle', 'Drag corner to corner'],
-      ['Draw → Circle', 'Drag centre to radius; set the vertex count in "sides"'],
+      ['Polygon', 'Click vertices; close on first point, Enter or dbl-click'],
+      ['Polyline', 'Open chain of segments; Enter or dbl-click to finish'],
+      ['Freehand', 'Drag to sketch; kept exactly as drawn (no smoothing)'],
+      ['Rectangle', 'Drag corner to corner'],
+      ['Circle', 'Drag centre to radius; set the vertex count in "sides"'],
       ['Snapping', 'New vertices bind to nearby nodes/edges so regions share borders'],
       ['Backspace / Esc', 'Drop the last vertex / cancel the current shape'],
     ],
@@ -47,7 +47,8 @@ const SECTIONS: ReadonlyArray<{ title: string; rows: ReadonlyArray<[string, stri
   {
     title: 'Move, rulers & undo',
     rows: [
-      ['Move', 'Drag any part of a shape to reposition the whole object'],
+      ['Move', 'Click a shape to select it, drag to reposition the whole object'],
+      ['Delete (in Move)', 'Remove the selected shape — its boundary and its marker'],
       ['Ruler', 'Toggle rulers (in scale units) along the top and left edges'],
       ['Undo / Redo', 'Ctrl/⌘ Z and Ctrl/⌘ Shift Z, or the ↶ / ↷ buttons'],
     ],

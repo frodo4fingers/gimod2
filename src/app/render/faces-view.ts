@@ -6,6 +6,13 @@ import type { PLCRegion } from '../../core/plc/graph'
 // grey. Region markers are drawn on top, and any region flagged by reconstructFaces
 // (open boundary / ambiguous) gets a red ring so an unclosed PLC is obvious at a glance.
 
+// A stable, well-spread colour per region so the polygon overview reads as distinct areas
+// even on a blank canvas where every sampled pixel is identical (golden-angle hue spacing).
+export function regionColor(seed: number): string {
+  const hue = ((seed + 1) * 137.508) % 360
+  return `hsl(${hue.toFixed(1)}, 62%, 58%)`
+}
+
 export interface FacesViewOptions {
   colors: Map<number, string> // regionId -> css fill colour
   issues: Set<number> // region ids reported as open/ambiguous

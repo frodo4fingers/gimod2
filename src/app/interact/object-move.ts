@@ -17,6 +17,7 @@ export interface ObjectMoveDeps {
   onGrab(seed: number, at: Pt): void
   onDrag(at: Pt): void
   onRelease(): void
+  onEmpty(): void // pointerdown that missed every shape (clears the selection)
 }
 
 export function mountObjectMove(stack: HTMLElement, deps: ObjectMoveDeps): void {
@@ -27,7 +28,10 @@ export function mountObjectMove(stack: HTMLElement, deps: ObjectMoveDeps): void 
     const p = clientToImage(deps.base, e.clientX, e.clientY)
     if (!p) return
     const seed = deps.hit(p)
-    if (seed === null) return
+    if (seed === null) {
+      deps.onEmpty()
+      return
+    }
     grabbed = true
     deps.onGrab(seed, p)
     stack.setPointerCapture(e.pointerId)

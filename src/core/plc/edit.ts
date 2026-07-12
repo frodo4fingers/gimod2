@@ -23,6 +23,19 @@ export function deleteNode(g: PLCGraph, id: number): PLCGraph {
   return { ...g, nodes, edges }
 }
 
+// Remove several nodes at once (a whole object): drop every edge that touches any of them
+// and reindex the survivors so ids stay dense. Regions are left untouched.
+export function deleteNodes(g: PLCGraph, ids: ReadonlySet<number>): PLCGraph {
+  const kept = g.nodes.filter((n) => !ids.has(n.id))
+  const remap = new Map<number, number>()
+  kept.forEach((n, i) => remap.set(n.id, i))
+  const nodes = kept.map((n, i) => ({ ...n, id: i }))
+  const edges = g.edges
+    .filter((e) => !ids.has(e.n1) && !ids.has(e.n2))
+    .map((e, i) => ({ ...e, id: i, n1: remap.get(e.n1) ?? 0, n2: remap.get(e.n2) ?? 0 }))
+  return { ...g, nodes, edges }
+}
+
 // Remove a single edge, keeping edge ids dense. Nodes are untouched (loose nodes are fine
 // in a PLC and can still be connected or deleted).
 export function deleteEdge(g: PLCGraph, edgeId: number): PLCGraph {

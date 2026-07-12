@@ -4,6 +4,7 @@ import {
   connectedComponent,
   deleteEdge,
   deleteNode,
+  deleteNodes,
   moveNode,
   splitEdge,
 } from '../../../src/core/plc/edit'
@@ -50,6 +51,19 @@ describe('plc edit', () => {
     expect(out.edges).toHaveLength(4)
     expect(connectNodes(out, 3, 0).edges).toHaveLength(4) // duplicate (reversed)
     expect(connectNodes(out, 2, 2).edges).toHaveLength(4) // self-loop
+  })
+
+  it('deleteNodes removes a whole set and reindexes the survivors', () => {
+    const g = emptyGraph()
+    for (let i = 0; i < 5; i++) addNode(g, i, 0)
+    addEdge(g, 0, 1) // triangle 0-1-2
+    addEdge(g, 1, 2)
+    addEdge(g, 2, 0)
+    addEdge(g, 3, 4) // separate segment 3-4
+    const out = deleteNodes(g, new Set([0, 1, 2]))
+    expect(out.nodes.map((n) => n.id)).toEqual([0, 1]) // old 3,4 remapped to 0,1
+    expect(out.edges).toHaveLength(1)
+    expect(out.edges[0]).toMatchObject({ id: 0, n1: 0, n2: 1 })
   })
 
   it('connectedComponent gathers every node reachable through edges', () => {

@@ -13,7 +13,8 @@ export interface OverlayOptions {
     closed: boolean // draw the ring closed (rect/circle/freehand) vs open (polygon)
     snap: { x: number; y: number } | null // node/edge the cursor is bound to
   } | null
-  rulers?: { scale: number } | null // px/unit rulers along the top and left edges
+  rulers?: { scale: number; unit: string } | null // rulers along the top and left edges
+  moveSel?: ReadonlySet<number> | null // node ids of the selected object (move mode)
 }
 
 export function drawOverlay(
@@ -68,6 +69,26 @@ export function drawOverlay(
       ctx.strokeStyle = 'rgba(255, 255, 255, 0.95)'
       ctx.stroke()
     }
+  }
+
+  // Selected object (move mode): its edges drawn heavy white so the whole shape reads as
+  // one selected unit before a move or a delete.
+  const ms = opts.moveSel
+  if (ms && ms.size > 0) {
+    ctx.save()
+    ctx.lineWidth = s * 1.8
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.95)'
+    ctx.beginPath()
+    for (const e of graph.edges) {
+      if (!ms.has(e.n1) || !ms.has(e.n2)) continue
+      const a = graph.nodes[e.n1]
+      const b = graph.nodes[e.n2]
+      if (!a || !b) continue
+      ctx.moveTo(a.x, a.y)
+      ctx.lineTo(b.x, b.y)
+    }
+    ctx.stroke()
+    ctx.restore()
   }
 
   // region markers — filled disc with dark outline so they read on any colour. Holes
@@ -146,7 +167,7 @@ export function drawOverlay(
     ctx.restore()
   }
 
-  if (opts.rulers) drawRulers(ctx, width, height, s, opts.rulers.scale)
+  if (opts.rulers) drawRulers(ctx, width, height, s, opts.rulers.scale, opts.rulers.unit)
 }
 
 // Round a raw spacing up to the nearest 1/2/5 × 10ⁿ so ruler labels land on tidy values.
@@ -165,6 +186,7 @@ function drawRulers(
   height: number,
   s: number,
   scale: number,
+  unit: string,
 ): void {
   const band = s * 10
   const font = s * 5
@@ -200,5 +222,9 @@ function drawRulers(
     ctx.fillText(label(y * scale), s * 0.6, 0)
     ctx.restore()
   }
+  // Unit label in the corner where the two rulers meet.
+  ctx.textAlign = 'left'
+  ctx.textBaseline = 'top'
+  ctx.fillText(unit, s * 0.8, s * 0.8)
   ctx.restore()
 }

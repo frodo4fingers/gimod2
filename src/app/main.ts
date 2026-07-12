@@ -10,7 +10,14 @@ import {
 } from '../core/image/segment'
 import { type BinaryImage, binarize } from '../core/image/threshold'
 import { type DrawVertex, addPolygon, addPolyline } from '../core/plc/authoring'
-import { connectNodes, connectedComponent, deleteNode, moveNode, splitEdge } from '../core/plc/edit'
+import {
+  connectNodes,
+  connectedComponent,
+  deleteNode,
+  deleteNodes,
+  moveNode,
+  splitEdge,
+} from '../core/plc/edit'
 import { type FaceResult, reconstructFaces } from '../core/plc/faces'
 import { type PLCGraph, type RegionKind, emptyGraph } from '../core/plc/graph'
 import { projectToSegment } from '../core/plc/interior-point'
@@ -25,9 +32,9 @@ import { type Pt, mountScaleRef } from './interact/scale-ref'
 import { mountHelp } from './panels/help'
 import { mountLoupe } from './panels/loupe'
 import { type RegionRow, mountRegionList } from './panels/region-list'
-import { mountToolbar } from './panels/toolbar'
+import { type Tool, mountToolbar } from './panels/toolbar'
 import { drawBackdrop, drawBinaryPreview } from './render/base-layer'
-import { drawFacesView } from './render/faces-view'
+import { drawFacesView, regionColor } from './render/faces-view'
 import { drawOverlay } from './render/overlay'
 import { createStore } from './store'
 
@@ -48,6 +55,7 @@ interface AppState {
   drawTool: DrawTool // active tool while in draw mode
   circleSegments: number // vertex count for the circle tool
   rulersOn: boolean // axis rulers along the top/left edges (off by default)
+  unit: string // measurement unit label for the scale and rulers (px/cm/m)
 }
 
 type InteractMode = 'select' | 'scale' | 'node' | 'draw' | 'move'
@@ -70,6 +78,7 @@ const store = createStore<AppState>({
   drawTool: 'polygon',
   circleSegments: 48,
   rulersOn: false,
+  unit: 'px',
 })
 const base = document.querySelector<HTMLCanvasElement>('#base')
 const overlay = document.querySelector<HTMLCanvasElement>('#overlay')
@@ -92,6 +101,8 @@ let scalePreview: { a: Pt; b: Pt } | null = null
 let connectPreview: { a: Pt; b: Pt } | null = null
 // In-progress drawn shape preview (draw mode), drawn on the overlay.
 let drawPreview: DrawPreview | null = null
+// Selected object in move mode (its component node ids): highlighted and Delete-able.
+let moveSelection: Set<number> | null = null
 // Undo/redo history of graph snapshots (structural edits only; continuous drags excluded).
 const history = createHistory<PLCGraph>()
 
@@ -157,7 +168,7 @@ function renderFaces(st: AppState): void {
   if (graph !== facesGraph) {
     facesData = reconstructFaces(graph)
     facesColors = new Map<number, string>()
-    for (const r of graph.regions) facesColors.set(r.id, colorAt(source, r.x, r.y))
+    for (const r of graph.regions) facesColors.set(r.id, regionColor(r.id))
     facesGraph = graph
   }
   const segments = graph.edges.flatMap((e) => {
@@ -173,16 +184,23 @@ function renderFaces(st: AppState): void {
   })
 }
 
+// The single active canvas tool for the toolbar highlight: the draw tool while drawing,
+// else the interaction mode (scale has its own labelled button, so it maps to null).
+function activeTool(st: AppState): Tool | null {
+  if (st.interactMode === 'draw') return st.drawTool
+  if (st.interactMode === 'select' || st.interactMode === 'node' || st.interactMode === 'move') {
+    return st.interactMode
+  }
+  return null
+}
+
 function render(): void {
   const st = store.get()
   regionList?.update(buildRows())
   toolbar?.setScale(st.scale, st.interactMode === 'scale')
-  toolbar?.setNodeMode(st.interactMode === 'node')
+  toolbar?.setActiveTool(activeTool(st))
   toolbar?.setLoupe(st.loupeOn)
   toolbar?.setFaces(st.facesView)
-  toolbar?.setDraw(st.interactMode === 'draw')
-  toolbar?.setDrawTool(st.drawTool)
-  toolbar?.setMove(st.interactMode === 'move')
   toolbar?.setRulers(st.rulersOn)
   renderFaces(st)
   const { source } = st
@@ -210,7 +228,8 @@ function render(): void {
       scaleSeg: scalePreview,
       connectSeg: connectPreview,
       draw: drawPreview,
-      rulers: st.rulersOn ? { scale: st.scale } : null,
+      rulers: st.rulersOn ? { scale: st.scale, unit: st.unit } : null,
+      moveSel: st.interactMode === 'move' ? moveSelection : null,
     })
   }
 }
@@ -369,9 +388,13 @@ toolbar = toolbarRoot
         store.set({ interactMode: next })
       },
       onScaleReset: () => store.set({ scale: 1 }),
-      onNodeMode: () => {
-        const next = store.get().interactMode === 'node' ? 'select' : 'node'
-        store.set({ interactMode: next, nodeSelection: null })
+      onTool: (tool) => {
+        moveSelection = null
+        if (tool === 'select' || tool === 'node' || tool === 'move') {
+          store.set({ interactMode: tool, nodeSelection: null })
+        } else {
+          store.set({ interactMode: 'draw', drawTool: tool })
+        }
       },
       onLoupe: () => {
         const loupeOn = !store.get().loupeOn
@@ -393,17 +416,9 @@ toolbar = toolbarRoot
           drawTool: 'polygon',
         })
       },
-      onDraw: () => {
-        const next = store.get().interactMode === 'draw' ? 'select' : 'draw'
-        store.set({ interactMode: next })
-      },
-      onDrawTool: (drawTool) => store.set({ drawTool, interactMode: 'draw' }),
       onCircleSegments: (circleSegments) => store.set({ circleSegments }),
-      onMove: () => {
-        const next = store.get().interactMode === 'move' ? 'select' : 'move'
-        store.set({ interactMode: next })
-      },
       onRulers: () => store.set({ rulersOn: !store.get().rulersOn }),
+      onUnit: (unit) => store.set({ unit }),
       onUndo: undo,
       onRedo: redo,
     })
@@ -483,6 +498,36 @@ let moveSession: {
   p0: { x: number; y: number }
 } | null = null
 
+// Even-odd ray cast over a set of segments: true when (px,py) is enclosed by them. Decides
+// which region markers sit inside a moved / deleted object, not merely inside its bbox.
+function insideEdges(
+  px: number,
+  py: number,
+  segs: ReadonlyArray<{ ax: number; ay: number; bx: number; by: number }>,
+): boolean {
+  let inside = false
+  for (const s of segs) {
+    if (s.ay > py !== s.by > py) {
+      const x = s.ax + ((py - s.ay) / (s.by - s.ay)) * (s.bx - s.ax)
+      if (px < x) inside = !inside
+    }
+  }
+  return inside
+}
+
+// The segments of `g` whose endpoints are both in the component `ids`.
+function componentEdges(
+  g: PLCGraph,
+  ids: ReadonlySet<number>,
+): { ax: number; ay: number; bx: number; by: number }[] {
+  return g.edges.flatMap((e) => {
+    if (!ids.has(e.n1) || !ids.has(e.n2)) return []
+    const a = g.nodes[e.n1]
+    const b = g.nodes[e.n2]
+    return a && b ? [{ ax: a.x, ay: a.y, bx: b.x, by: b.y }] : []
+  })
+}
+
 // Seed node under the pointer: the nearest node, else the first endpoint of the nearest edge.
 function objectHit(p: { x: number; y: number }): number | null {
   const { graph } = store.get()
@@ -514,29 +559,21 @@ function objectHit(p: { x: number; y: number }): number | null {
 function objectGrab(seed: number, at: { x: number; y: number }): void {
   const { graph } = store.get()
   const ids = connectedComponent(graph, seed)
+  moveSelection = ids
   const startNodes = new Map<number, { x: number; y: number }>()
-  let minX = Number.POSITIVE_INFINITY
-  let minY = Number.POSITIVE_INFINITY
-  let maxX = Number.NEGATIVE_INFINITY
-  let maxY = Number.NEGATIVE_INFINITY
   for (const id of ids) {
     const n = graph.nodes[id]
-    if (!n) continue
-    startNodes.set(id, { x: n.x, y: n.y })
-    minX = Math.min(minX, n.x)
-    minY = Math.min(minY, n.y)
-    maxX = Math.max(maxX, n.x)
-    maxY = Math.max(maxY, n.y)
+    if (n) startNodes.set(id, { x: n.x, y: n.y })
   }
-  // Region markers inside the component's bounding box ride along with it.
+  // Only markers geometrically inside the object (not merely in its bbox) ride along.
+  const segs = componentEdges(graph, ids)
   const startMarkers = new Map<number, { x: number; y: number }>()
   for (const rgn of graph.regions) {
-    if (rgn.x >= minX && rgn.x <= maxX && rgn.y >= minY && rgn.y <= maxY) {
-      startMarkers.set(rgn.id, { x: rgn.x, y: rgn.y })
-    }
+    if (insideEdges(rgn.x, rgn.y, segs)) startMarkers.set(rgn.id, { x: rgn.x, y: rgn.y })
   }
   moveSession = { startNodes, startMarkers, p0: at }
   history.push(graph) // one undo entry per object move
+  render() // show the selection highlight immediately (even without a drag)
 }
 
 function objectDrag(at: { x: number; y: number }): void {
@@ -621,6 +658,10 @@ if (stack && base) {
     onGrab: objectGrab,
     onDrag: objectDrag,
     onRelease: objectRelease,
+    onEmpty: () => {
+      moveSelection = null
+      render()
+    },
   })
 }
 
@@ -633,6 +674,21 @@ window.addEventListener('keydown', (e) => {
   e.preventDefault()
   commitGraph(deleteNode(store.get().graph, id))
   store.set({ nodeSelection: null })
+})
+
+// Delete the selected object (whole connected shape + its interior markers) in move mode.
+window.addEventListener('keydown', (e) => {
+  if (store.get().interactMode !== 'move') return
+  if (e.key !== 'Delete' && e.key !== 'Backspace') return
+  if ((e.target as HTMLElement)?.closest('input, select, textarea')) return
+  const sel = moveSelection
+  if (!sel || sel.size === 0) return
+  e.preventDefault()
+  const g = store.get().graph
+  const segs = componentEdges(g, sel)
+  const regions = g.regions.filter((r) => !insideEdges(r.x, r.y, segs))
+  commitGraph({ ...deleteNodes(g, sel), regions })
+  moveSelection = null
 })
 
 // Up/Down arrows step the region selection through the list (once a region is selected),

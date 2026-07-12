@@ -143,8 +143,34 @@ body {
 }
 #toolbar button.icon {
   min-width: 1.9rem;
-  text-align: center;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   padding: var(--s1);
+}
+#toolbar button.icon svg {
+  display: block;
+}
+/* File input dressed as an icon button (Open image). */
+#toolbar .tb-file {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.9rem;
+  padding: var(--s1);
+  cursor: pointer;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm);
+  transition: background 140ms var(--ease), border-color 140ms var(--ease);
+}
+#toolbar .tb-file:hover {
+  background: var(--surface-2);
+  border-color: var(--border-strong);
+}
+#toolbar .tb-file svg {
+  display: block;
 }
 #toolbar button.active {
   background: var(--accent-subtle);
@@ -483,6 +509,16 @@ body {
 #toolbar .tb-tools button.icon.active {
   background: var(--accent);
   color: var(--accent-fg);
+}
+/* Group separator inside the tool strip (modes | draw tools). */
+#toolbar .tb-tools .tb-div {
+  align-self: stretch;
+  width: 1px;
+  margin: 0 var(--s1);
+  background: var(--border-strong);
+}
+#toolbar .tb-tools .tb-div + button.icon {
+  border-left: none;
 }
 #toolbar .tb-sides {
   display: inline-flex;
